@@ -76,7 +76,7 @@ button, .button, select, summary { cursor: pointer; }
 .button-small { min-height: 36px; padding: 0 12px; font-size: 12px; }
 .text-button, .text-link {
   border: 0; padding: 0; background: transparent; color: var(--accent); font-weight: 700;
-  font-size: 13px; text-decoration: none; min-height: 36px; display: inline-flex; align-items: center;
+  font-size: 13px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center;
 }
 .text-button:hover, .text-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
@@ -216,7 +216,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .record-dialog section { padding: 18px 0; border-top: 1px solid var(--border); }
 .record-dialog h3 { margin: 0 0 12px; font-size: 13px; }
 .record-dialog .document-actions { gap: 10px; }
-.record-dialog .doc-link, .record-dialog .doc-not-ready { min-height: 40px; font-size: 11px; }
+.record-dialog .doc-link, .record-dialog .doc-not-ready { min-height: 44px; font-size: 11px; }
 .detail-list { margin: 0; }
 .detail-list > div { display: grid; grid-template-columns: 125px 1fr; gap: 18px; padding: 13px 0; border-top: 1px solid var(--border); }
 .detail-list dt { color: var(--muted); font-size: 11px; }
@@ -239,7 +239,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .connect-form label { display: grid; gap: 7px; margin-bottom: 14px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .connect-form .button { width: 100%; margin-top: 4px; }
 .connect-form details { margin-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.65; }
-.connect-form summary { min-height: 40px; color: var(--ink); font-weight: 650; }
+.connect-form summary { min-height: 44px; color: var(--ink); font-weight: 650; }
 .connect-form li { margin-bottom: 7px; }
 .connect-form code { font-family: "SFMono-Regular", Consolas, monospace; font-size: 11px; overflow-wrap: anywhere; }
 .form-error { padding: 11px 13px; margin: 0 0 14px; border-radius: 7px; background: var(--danger-soft); color: var(--danger); font-size: 12px; line-height: 1.5; }
@@ -248,6 +248,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .loading-line { height: 3px; background: var(--surface-subtle); overflow: hidden; border-radius: 3px; margin: 20px 0; }
 .loading-line::after { content: ""; display: block; width: 40%; height: 100%; background: var(--accent); animation: loading 1s ease-in-out infinite alternate; }
 .loading-card p { color: var(--muted); font-size: 13px; }
+.loading-cancel { width: 100%; margin-top: 8px; }
 @keyframes loading { from { transform: translateX(0); } to { transform: translateX(150%); } }
 
 @media (max-width: 1050px) {
@@ -264,7 +265,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
   .topbar { min-height: 68px; }
   .connection-state { display: none; }
   .topbar-actions { gap: 0; }
-  .topbar-actions .button { min-height: 40px; padding-inline: 10px; font-size: 11px; }
+  .topbar-actions .button { min-height: 44px; padding-inline: 10px; font-size: 11px; }
   .workspace-heading { display: block; padding: 28px 0 22px; }
   .workspace-heading h1 { font-size: 33px; }
   .heading-note { font-size: 13px; line-height: 1.55; }
@@ -311,7 +312,6 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 
 @media (max-width: 390px) {
   .brand-lockup div > span { display: none; }
-  .topbar-actions [data-signout] { display: none; }
   .view-nav button { font-size: 11px; }
   .view-nav button span { display: none; }
   .stats-strip small { display: none; }

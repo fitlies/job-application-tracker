@@ -47,8 +47,11 @@ node --check site/src/auth.mjs
 node --check site/src/ui.mjs
 node --check site/src/main.mjs
 node --test tests/*.test.mjs
+node tests/browser-runner.mjs
 ```
+
+The browser runner uses installed Chrome/Chromium and covers desktop, 390px phone layouts, the open detail dialog, and disconnect/reconnect during a hanging refresh. Set `CHROME_BIN` if Chrome is not in the standard location.
 
 ## GitHub Pages
 
-`.github/workflows/pages.yml` publishes only `site/`; test fixtures and repository docs are not included in the deployed artifact. Push to `main` or run the **Deploy GitHub Pages** workflow manually.
+`.github/workflows/pages.yml` publishes only `site/`; test fixtures and repository docs are not included in the deployed artifact. Deployment is gated on JavaScript syntax, unit tests, and headless Chrome desktop/phone/connection acceptance tests. Push to `main` or run the **Deploy GitHub Pages** workflow manually.

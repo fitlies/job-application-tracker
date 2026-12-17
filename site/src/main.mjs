@@ -8,6 +8,9 @@ const CLIENT_ID_KEY = 'job-tracker.google-client-id';
 let accessToken = null;
 let dashboard = null;
 let busy = false;
+let refreshController = null;
+let connectController = null;
+let connectionAttempt = 0;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>'"]/g, character => ({
@@ -26,7 +29,7 @@ function rememberClientId(value) {
 }
 
 function renderLoading(message) {
-  root.innerHTML = `<div class="loading-shell"><div class="loading-card"><div class="brand-lockup"><span class="brand-mark" aria-hidden="true">JT</span><div><strong>Job tracker</strong><span>Private workspace</span></div></div><div class="loading-line"></div><p role="status">${escapeHtml(message)}</p></div></div>`;
+  root.innerHTML = `<div class="loading-shell"><div class="loading-card"><div class="brand-lockup"><span class="brand-mark" aria-hidden="true">JT</span><div><strong>Job tracker</strong><span>Private workspace</span></div></div><div class="loading-line"></div><p role="status">${escapeHtml(message)}</p><button class="button button-secondary loading-cancel" type="button" data-cancel-connect>Cancel</button></div></div>`;
 }
 
 function renderConnect(errorMessage = '') {
@@ -63,7 +66,13 @@ function renderConnect(errorMessage = '') {
 }
 
 function disconnect(message = '') {
+  connectionAttempt += 1;
   accessToken = null;
+  connectController?.abort();
+  connectController = null;
+  refreshController?.abort();
+  refreshController = null;
+  busy = false;
   dashboard?.destroy();
   dashboard = null;
   renderConnect(message);
@@ -81,18 +90,28 @@ function showDashboardError(message) {
 async function refreshDashboard() {
   if (!dashboard || !accessToken || busy) return;
   busy = true;
+  const controller = new AbortController();
+  refreshController = controller;
+  const tokenAtStart = accessToken;
   const button = root.querySelector('[data-refresh]');
   if (button) { button.disabled = true; button.textContent = 'Refreshing…'; }
   try {
-    const nextData = await loadSheetData({ spreadsheetId: config.spreadsheetId, accessToken });
+    const nextData = await loadSheetData({
+      spreadsheetId: config.spreadsheetId, accessToken: tokenAtStart, signal: controller.signal
+    });
+    if (controller.signal.aborted || tokenAtStart !== accessToken || !dashboard) return;
     dashboard.update(nextData, new Date());
   } catch (error) {
+    if (controller.signal.aborted) return;
     if (error.message.includes('(401)')) disconnect('Your Google session expired. Connect again to refresh the sheet.');
     else showDashboardError(`Could not refresh: ${error.message}`);
   } finally {
-    busy = false;
-    const currentButton = root.querySelector('[data-refresh]');
-    if (currentButton) { currentButton.disabled = false; currentButton.textContent = 'Refresh'; }
+    if (refreshController === controller) {
+      refreshController = null;
+      busy = false;
+      const currentButton = root.querySelector('[data-refresh]');
+      if (currentButton) { currentButton.disabled = false; currentButton.textContent = 'Refresh'; }
+    }
   }
 }
 
@@ -105,21 +124,36 @@ async function connect(form) {
     return;
   }
   rememberClientId(clientId);
+  const attempt = ++connectionAttempt;
+  const controller = new AbortController();
+  connectController = controller;
+  let timeout;
   busy = true;
   renderLoading('Opening secure Google sign-in…');
   try {
-    accessToken = await requestGoogleToken(clientId);
+    const token = await requestGoogleToken(clientId);
+    if (attempt !== connectionAttempt) return;
+    accessToken = token;
     renderLoading('Reading Overview, Applications and Scout feed…');
-    const data = await loadSheetData({ spreadsheetId: config.spreadsheetId, accessToken });
+    timeout = setTimeout(() => controller.abort(new Error('Google Sheets did not respond within 20 seconds.')), 20000);
+    const data = await loadSheetData({
+      spreadsheetId: config.spreadsheetId, accessToken: token, signal: controller.signal
+    });
+    if (attempt !== connectionAttempt || controller.signal.aborted) return;
     dashboard = mountDashboard(root, data, {
       lastUpdated: new Date(),
       onRefresh: refreshDashboard,
       onSignOut: () => disconnect()
     });
   } catch (error) {
+    if (attempt !== connectionAttempt) return;
     disconnect(`Could not connect: ${error.message}`);
   } finally {
-    busy = false;
+    clearTimeout(timeout);
+    if (attempt === connectionAttempt) {
+      connectController = null;
+      busy = false;
+    }
   }
 }
 
@@ -127,6 +161,10 @@ root.addEventListener('submit', event => {
   if (!event.target.matches('[data-connect-form]')) return;
   event.preventDefault();
   connect(event.target);
+});
+
+root.addEventListener('click', event => {
+  if (event.target.closest('[data-cancel-connect]')) disconnect();
 });
 
 renderConnect();

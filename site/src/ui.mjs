@@ -328,6 +328,9 @@ export function mountDashboard(root, data, options = {}) {
     destroy() { events.abort(); },
     update(nextData, nextUpdated = new Date()) {
       data = nextData;
+      if (!uniqueValues(data.applications, 'status').includes(state.applicationStatus)) state.applicationStatus = '';
+      if (!uniqueValues(data.scout, 'triage').includes(state.scoutTriage)) state.scoutTriage = '';
+      if (!uniqueValues(data.scout, 'source').includes(state.scoutSource)) state.scoutSource = '';
       root.querySelector('[data-nav="applications"] span').textContent = data.applications.length;
       root.querySelector('[data-nav="scout"] span').textContent = data.scout.length;
       root.querySelector('.updated-stamp strong').textContent = new Intl.DateTimeFormat('en-SG', {

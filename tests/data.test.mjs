@@ -16,11 +16,11 @@ test('parseLink rejects non-http hyperlink targets', () => {
 test('normalizeApplications combines display values with hyperlink formulas', () => {
   const formatted = [
     ['Company', 'Role', 'Status', 'Applied date', 'Last update', 'Follow-up due', 'Min SGD/mo', 'Max SGD/mo', 'Vacancy', 'CV PDF', 'CV DOCX', 'Next action', 'Notes / evidence', 'Email source'],
-    ['Example Co', 'Marketing Director', 'Shortlisted', '', '17 Dec 26', '', 8000, 10000, 'Vacancy', '', '', 'Review fit', 'Application unconfirmed', '']
+    ['Example Co', 'Marketing Director', 'Shortlisted', '', '17 Dec 26', '', '8,000', 'S$10,000', 'Vacancy', '', '', 'Review fit', 'Application unconfirmed', '']
   ];
   const formulas = [
     formatted[0],
-    ['Example Co', 'Marketing Director', 'Shortlisted', '', '17 Dec 26', '', 8000, 10000, '=HYPERLINK("https://example.com/role","Vacancy")', '', '', 'Review fit', 'Application unconfirmed', '']
+    ['Example Co', 'Marketing Director', 'Shortlisted', '', '17 Dec 26', '', '8,000', 'S$10,000', '=HYPERLINK("https://example.com/role","Vacancy")', '', '', 'Review fit', 'Application unconfirmed', '']
   ];
 
   assert.deepEqual(normalizeApplications(formatted, formulas), [{
@@ -48,14 +48,14 @@ test('normalizeScout keeps calculated triage values and extracts vacancy links',
     'Vacancy', 'Source', 'Scout ID', 'Master company key', 'Master role key',
     'Match basis', 'Scout stage'
   ], [
-    'Example Co', 'Head of Growth', 'Not tracked', 'Review vacancy', 94, 'pending',
-    'Verified Live ✓', '15 Dec 26', '28 Dec 26', 10000, 14000,
+    'Example Co', 'Head of Growth', 'Not tracked', 'Review vacancy', '94%', 'pending',
+    'Verified Live ✓', '15 Dec 26', '28 Dec 26', 'S$10,000', 'S$14,000',
     'Vacancy', 'Example Jobs', 'example-123', 'Example Co', 'Head of Growth',
     'Exact key only', ''
   ]];
   const formulas = [formatted[0], [
-    'Example Co', 'Head of Growth', '=IF(...)', '=IF(...)', 94, 'pending',
-    'Verified Live ✓', '15 Dec 26', '28 Dec 26', 10000, 14000,
+    'Example Co', 'Head of Growth', '=IF(...)', '=IF(...)', '94%', 'pending',
+    'Verified Live ✓', '15 Dec 26', '28 Dec 26', 'S$10,000', 'S$14,000',
     '=HYPERLINK("https://example.com/scout","Vacancy")', 'Example Jobs',
     'example-123', 'Example Co', 'Head of Growth', 'Exact key only', ''
   ]];
@@ -83,7 +83,7 @@ test('loadSheetData fetches all three tabs with the OAuth token', async () => {
     'Vacancy', 'Source', 'Scout ID', 'Master company key', 'Master role key',
     'Match basis', 'Scout stage'
   ], [
-    'Example Co', 'Head of Growth', 'Not tracked', 'Review vacancy', 94, 'pending',
+    'Example Co', 'Head of Growth', 'Not tracked', 'Review vacancy', '94%', 'pending',
     'Verified Live ✓', '15 Dec 26', '', '', '', '', 'Example Jobs', 'example-123',
     'Example Co', 'Head of Growth', 'Exact key only', ''
   ]];
@@ -97,8 +97,10 @@ test('loadSheetData fetches all three tabs with the OAuth token', async () => {
     return { ok: true, json: async () => ({ values }) };
   };
 
+  const controller = new AbortController();
   const result = await loadSheetData({
-    spreadsheetId: 'sheet-123', accessToken: 'token-123', fetchImpl
+    spreadsheetId: 'sheet-123', accessToken: 'token-123', fetchImpl,
+    signal: controller.signal
   });
 
   assert.equal(requests.length, 5);
@@ -107,5 +109,28 @@ test('loadSheetData fetches all three tabs with the OAuth token', async () => {
   assert.deepEqual(result.overview, overviewRows);
   for (const request of requests) {
     assert.equal(request.options.headers.Authorization, 'Bearer token-123');
+    assert.equal(request.options.signal, controller.signal);
   }
+});
+
+test('normalizeApplications skips blank rows without losing hyperlink alignment', () => {
+  const populated = Array(14).fill('');
+  populated[0] = 'Real Co';
+  populated[1] = 'Director';
+  const formulaRow = Array(14).fill('');
+  formulaRow[8] = '=HYPERLINK("https://example.com/real","Vacancy")';
+  const result = normalizeApplications([['Header'], [], populated], [['Header'], [], formulaRow]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].company, 'Real Co');
+  assert.equal(result[0].vacancy.url, 'https://example.com/real');
+});
+
+test('normalizeScout skips blank rows', () => {
+  const populated = Array(18).fill('');
+  populated[0] = 'Real Co';
+  populated[1] = 'Director';
+  populated[4] = 90;
+  const result = normalizeScout([['Header'], [], populated], [['Header'], [], populated]);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].company, 'Real Co');
 });

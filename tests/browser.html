@@ -14,6 +14,27 @@
 
     const results = [];
     const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const isVisible = element => Boolean(element?.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
+    const visibleElement = selector => [...document.querySelectorAll(selector)].find(isVisible);
+    const visibleRow = company => visibleElement(`[data-row="${company}"]`);
+
+    function responsiveChecks(label, root = document) {
+      check(`${label}: no horizontal overflow`, document.documentElement.scrollWidth <= innerWidth);
+      if (innerWidth <= 760) {
+        const undersized = [...root.querySelectorAll('a, button, input, select, summary')].filter(isVisible)
+          .filter(element => element.getBoundingClientRect().height < 44);
+        check(`${label}: visible phone controls are at least 44px`, undersized.length === 0);
+      }
+    }
+
+    function listLayoutChecks(label) {
+      const phone = innerWidth <= 760;
+      check(`${label}: correct visible list layout`, phone
+        ? isVisible(document.querySelector('.record-card')) && !isVisible(document.querySelector('.table-frame'))
+        : isVisible(document.querySelector('.table-frame')) && !isVisible(document.querySelector('.record-cards')));
+      responsiveChecks(label);
+    }
+
     const data = {
       overview: [
         [], ['', 'Job application tracker'], ['', 'Overview'], [],
@@ -44,49 +65,95 @@
         minSalary: 10000, maxSalary: 14000,
         vacancy: { url: 'https://example.com/gamma', label: 'Vacancy' },
         source: 'Example Jobs', scoutId: 'gamma-1', matchBasis: 'Exact key only', scoutStage: ''
+      }, {
+        company: 'Delta Scout', role: 'Product Marketing Director', masterStatus: 'Applied',
+        triage: 'Already in master', fitScore: 85, scoutDecision: 'pending',
+        linkState: 'Check Portal ↗', savedDate: '14 Dec 26', deadline: '',
+        minSalary: '', maxSalary: '',
+        vacancy: { url: 'https://example.com/delta-scout', label: 'Vacancy' },
+        source: 'Other Source', scoutId: 'delta-1', matchBasis: 'Exact key only', scoutStage: ''
       }]
     };
 
     try {
-      const dashboard = mountDashboard(document.getElementById('app'), data, { lastUpdated: new Date('2026-12-17T12:00:00+08:00') });
+      const dashboard = mountDashboard(document.getElementById('app'), data, {
+        lastUpdated: new Date('2026-12-17T12:00:00+08:00'),
+        onRefresh() {}, onSignOut() {}
+      });
       check('renders all three tab controls', document.querySelectorAll('[data-nav]').length === 3);
+      document.querySelector('.sheet-notes summary').click();
+      const overviewNote = document.querySelector('.sheet-notes li');
+      check('renders a sheet-derived Overview note', overviewNote?.textContent === 'Update the Applications tab after each submission.' && isVisible(overviewNote));
+      responsiveChecks('Overview');
+      if (innerWidth <= 760) check('Disconnect remains available on phone', isVisible(document.querySelector('[data-signout]')));
 
       document.querySelector('[data-nav="applications"]').click();
-      check('renders application rows', document.body.textContent.includes('Alpha Labs') && document.body.textContent.includes('Beta Corp'));
-      check('renders vacancy hyperlink', document.querySelector('a[href="https://example.com/alpha"]'));
+      listLayoutChecks('Applications');
+      check('renders visible application rows', visibleRow('Alpha Labs') && visibleRow('Beta Corp'));
+      check('renders a visible vacancy hyperlink', visibleElement('a[href="https://example.com/alpha"]'));
+      check('opens the actual visible CV PDF target', visibleElement('a[href="https://example.com/alpha.pdf"]'));
       check('labels blank CVs as Not yet tailored', document.body.textContent.includes('Not yet tailored'));
       check('external links use noopener', [...document.querySelectorAll('a[target="_blank"]')].every(a => a.rel.includes('noopener')));
 
       const search = document.querySelector('[data-search]');
       search.value = 'Alpha';
       search.dispatchEvent(new Event('input', { bubbles: true }));
-      check('search filters application rows', document.body.textContent.includes('Alpha Labs') && !document.querySelector('[data-row="Beta Corp"]'));
+      check('search filters visible application rows', visibleRow('Alpha Labs') && !visibleRow('Beta Corp'));
 
       search.value = '';
       search.dispatchEvent(new Event('input', { bubbles: true }));
       const status = document.querySelector('[data-status-filter]');
       status.value = 'Shortlisted';
       status.dispatchEvent(new Event('change', { bubbles: true }));
-      check('status filter selects matching rows', document.querySelector('[data-row="Beta Corp"]') && !document.querySelector('[data-row="Alpha Labs"]'));
+      check('status filter selects visible matching rows', visibleRow('Beta Corp') && !visibleRow('Alpha Labs'));
 
       document.querySelector('[data-nav="scout"]').click();
-      check('renders Scout feed', document.body.textContent.includes('Gamma Systems') && document.body.textContent.includes('96'));
+      listLayoutChecks('Scout feed');
+      check('renders Scout feed', visibleRow('Gamma Systems') && document.body.textContent.includes('96'));
+      const scoutSearch = document.querySelector('[data-search]');
+      scoutSearch.value = 'Gamma';
+      scoutSearch.dispatchEvent(new Event('input', { bubbles: true }));
+      check('Scout search filters visible rows', visibleRow('Gamma Systems') && !visibleRow('Delta Scout'));
+      scoutSearch.value = '';
+      scoutSearch.dispatchEvent(new Event('input', { bubbles: true }));
+      const triage = document.querySelector('[data-triage-filter]');
+      triage.value = 'Already in master';
+      triage.dispatchEvent(new Event('change', { bubbles: true }));
+      check('Scout triage filter selects visible matching rows', visibleRow('Delta Scout') && !visibleRow('Gamma Systems'));
+      triage.value = '';
+      triage.dispatchEvent(new Event('change', { bubbles: true }));
+      const source = document.querySelector('[data-source-filter]');
+      source.value = 'Example Jobs';
+      source.dispatchEvent(new Event('change', { bubbles: true }));
+      check('Scout source filter selects visible matching rows', visibleRow('Gamma Systems') && !visibleRow('Delta Scout'));
+      source.value = '';
+      source.dispatchEvent(new Event('change', { bubbles: true }));
+      visibleElement('[data-scout-detail="Gamma Systems"]').click();
+      const scoutDialog = document.querySelector('dialog[open]');
+      check('opens Scout detail dialog with match evidence', scoutDialog?.textContent.includes('Exact key only') && scoutDialog?.textContent.includes('gamma-1'));
+      responsiveChecks('Scout dialog', scoutDialog);
+      document.querySelector('[data-close-dialog]').click();
 
       document.querySelector('[data-nav="applications"]').click();
-      document.querySelector('[data-detail="Beta Corp"]').click();
-      check('opens application detail dialog', document.querySelector('dialog[open]')?.textContent.includes('Review fit'));
+      visibleElement('[data-detail="Beta Corp"]').click();
+      const dialog = document.querySelector('dialog[open]');
+      check('opens application detail dialog from a visible control', dialog?.textContent.includes('Review fit'));
       check('escapes HTML from sheet text', !document.querySelector('dialog img') && !window.__XSS__);
+      responsiveChecks('Application dialog', dialog);
       document.querySelector('[data-close-dialog]').click();
 
       dashboard.update({
         ...data,
         applications: [...data.applications, { ...data.applications[1], company: 'Delta Co', role: 'Chief Marketing Officer' }]
       }, new Date('2026-12-17T12:05:00+08:00'));
-      check('refresh updates data without remounting', document.body.textContent.includes('Delta Co') && document.querySelector('[data-nav="applications"]').textContent.includes('3'));
+      check('refresh updates data without remounting', visibleRow('Delta Co') && document.querySelector('[data-nav="applications"]').textContent.includes('3'));
+
+      dashboard.update({ ...data, applications: [data.applications[0]] }, new Date('2026-12-17T12:10:00+08:00'));
+      check('refresh clears a selected status that no longer exists', document.querySelector('[data-status-filter]').value === '' && visibleRow('Alpha Labs'));
 
       dashboard.destroy();
       document.querySelector('[data-nav="scout"]').click();
-      check('destroy detaches dashboard events', document.querySelector('#application-results'));
+      check('destroy detaches dashboard events', document.querySelector('#application-results') && visibleRow('Alpha Labs'));
     } catch (error) {
       results.push({ name: error.stack || error.message, passed: false });
     }

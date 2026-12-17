@@ -16,8 +16,17 @@ export function parseLink(value) {
   return null;
 }
 
+function numericValue(value, fallback = '') {
+  if (value == null || String(value).trim() === '') return fallback;
+  const numeric = typeof value === 'number'
+    ? value
+    : Number(String(value).replaceAll(',', '').replace(/[^0-9.+-]/g, ''));
+  return Number.isFinite(numeric) ? numeric : fallback;
+}
+
 export function normalizeApplications(formatted, formulas) {
-  return formatted.slice(1).map((row, index) => {
+  return formatted.slice(1).flatMap((row, index) => {
+    if (!row.some(cell => String(cell ?? '').trim())) return [];
     const formulaRow = formulas[index + 1] || [];
     return {
       company: row[0] || '',
@@ -26,8 +35,8 @@ export function normalizeApplications(formatted, formulas) {
       appliedDate: row[3] || '',
       lastUpdate: row[4] || '',
       followUpDue: row[5] || '',
-      minSalary: row[6] ?? '',
-      maxSalary: row[7] ?? '',
+      minSalary: numericValue(row[6]),
+      maxSalary: numericValue(row[7]),
       vacancy: parseLink(formulaRow[8]),
       cvPdf: parseLink(formulaRow[9]),
       cvDocx: parseLink(formulaRow[10]),
@@ -39,20 +48,21 @@ export function normalizeApplications(formatted, formulas) {
 }
 
 export function normalizeScout(formatted, formulas) {
-  return formatted.slice(1).map((row, index) => {
+  return formatted.slice(1).flatMap((row, index) => {
+    if (!row.some(cell => String(cell ?? '').trim())) return [];
     const formulaRow = formulas[index + 1] || [];
     return {
       company: row[0] || '',
       role: row[1] || '',
       masterStatus: row[2] || '',
       triage: row[3] || '',
-      fitScore: Number(row[4]) || 0,
+      fitScore: numericValue(row[4], 0),
       scoutDecision: row[5] || '',
       linkState: row[6] || '',
       savedDate: row[7] || '',
       deadline: row[8] || '',
-      minSalary: row[9] ?? '',
-      maxSalary: row[10] ?? '',
+      minSalary: numericValue(row[9]),
+      maxSalary: numericValue(row[10]),
       vacancy: parseLink(formulaRow[11]),
       source: row[12] || '',
       scoutId: row[13] || '',
@@ -62,18 +72,19 @@ export function normalizeScout(formatted, formulas) {
   });
 }
 
-async function fetchValues({ spreadsheetId, accessToken, fetchImpl, range, renderOption }) {
+async function fetchValues({ spreadsheetId, accessToken, fetchImpl, range, renderOption, signal }) {
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}/values/${encodeURIComponent(range)}?valueRenderOption=${renderOption}&dateTimeRenderOption=FORMATTED_STRING`;
   const response = await fetchImpl(url, {
-    headers: { Authorization: `Bearer ${accessToken}` }
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal
   });
   if (!response.ok) throw new Error(`Google Sheets request failed (${response.status})`);
   const payload = await response.json();
   return payload.values || [];
 }
 
-export async function loadSheetData({ spreadsheetId, accessToken, fetchImpl = fetch }) {
-  const shared = { spreadsheetId, accessToken, fetchImpl };
+export async function loadSheetData({ spreadsheetId, accessToken, fetchImpl = fetch, signal }) {
+  const shared = { spreadsheetId, accessToken, fetchImpl, signal };
   const [overview, applications, applicationFormulas, scout, scoutFormulas] = await Promise.all([
     fetchValues({ ...shared, range: 'Overview!A1:E30', renderOption: 'FORMATTED_VALUE' }),
     fetchValues({ ...shared, range: 'Applications!A1:N', renderOption: 'FORMATTED_VALUE' }),

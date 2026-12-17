@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Production entry smoke tests</title>
+</head>
+<body>
+  <iframe id="production" src="../site/index.html" title="Production entry under test" style="width:100%;height:480px;border:0"></iframe>
+  <pre id="test-results">Running…</pre>
+  <script type="module">
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const frame = document.getElementById('production');
+    const waitFor = async (predicate, timeout = 8000) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 50));
+      }
+      return Boolean(predicate());
+    };
+
+    try {
+      const formLoaded = await waitFor(() => frame.contentDocument?.querySelector('[data-connect-form]'));
+      check('production index renders the real connection form', formLoaded);
+      const doc = frame.contentDocument;
+      const config = frame.contentWindow.JOB_TRACKER_CONFIG;
+      check('production config loads the intended spreadsheet', config?.spreadsheetId === '1RiFP-Gfz_9oIG3ILDvD6efBs1rKBgY3xs-F_oY3Rb18');
+      const scripts = [...doc.scripts].map(script => script.src);
+      check('config loads before the production module', scripts.findIndex(src => src.includes('config.js')) >= 0 && scripts.findIndex(src => src.includes('config.js')) < scripts.findIndex(src => src.includes('main.mjs')));
+      const csp = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '';
+      check('CSP allows only the required Google API/script hosts', csp.includes("script-src 'self' https://accounts.google.com") && csp.includes('https://sheets.googleapis.com') && csp.includes("object-src 'none'"));
+      check('real Google Identity Services library loads', await waitFor(() => frame.contentWindow.google?.accounts?.oauth2));
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__PRODUCTION_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

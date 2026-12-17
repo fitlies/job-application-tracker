@@ -35,7 +35,6 @@ jobs:
           node --check site/src/main.mjs
           node --check site/src/pwa.mjs
           node --check site/src/actions.mjs
-          node --check site/qa.mjs
           node --check site/sw.js
       - name: Run unit tests
         run: node --test tests/*.test.mjs

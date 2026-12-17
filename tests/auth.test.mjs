@@ -26,3 +26,28 @@ test('requestGoogleToken requests only the read-only Sheets scope', async () => 
   assert.equal(configuration.scope, 'https://www.googleapis.com/auth/spreadsheets.readonly');
   assert.equal(configuration.client_id, '123-example.apps.googleusercontent.com');
 });
+
+test('requestGoogleToken supports a caller-selected scope and silent reconnect', async () => {
+  let configuration;
+  let requestOptions;
+  const oauth = {
+    initTokenClient(options) {
+      configuration = options;
+      return {
+        requestAccessToken(request) {
+          requestOptions = request;
+          configuration.callback({ access_token: 'silent-token' });
+        }
+      };
+    }
+  };
+
+  const token = await requestGoogleToken('123-example.apps.googleusercontent.com', oauth, {
+    scope: 'https://www.googleapis.com/auth/spreadsheets',
+    prompt: 'none'
+  });
+
+  assert.equal(token, 'silent-token');
+  assert.equal(configuration.scope, 'https://www.googleapis.com/auth/spreadsheets');
+  assert.equal(requestOptions.prompt, 'none');
+});

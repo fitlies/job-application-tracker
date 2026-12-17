@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Quick Action production integration tests</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div><pre id="test-results">Running…</pre>
+  <script type="module">
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const state = { status: 'Applied', followUp: '2026-12-24', lastUpdate: '2026-12-17', promoted: false, appendedRow: null };
+    const writes = [];
+    const scopes = [];
+    let applicationIdentityReads = 0;
+    let postAppendKeyReads = 0;
+    const serial = iso => {
+      const [year, month, day] = iso.split('-').map(Number);
+      const date = new Date(0);
+      date.setUTCFullYear(year, month - 1, day);
+      return date.getTime() / 86400000 + 25569;
+    };
+    const applicationRow = () => ['Alpha Labs', 'Marketing Director', state.status, '', state.lastUpdate, state.followUp, 8000, 10000, '=HYPERLINK("https://example.com/alpha","Vacancy")', '', '', 'Await response', 'Fixture', ''];
+    const scoutRow = () => ['Gamma Systems', 'Regional Marketing Lead', state.promoted ? 'Shortlisted' : 'Not tracked', state.promoted ? 'Already in master' : 'Review vacancy', 96, 'pending', 'Verified Live ✓', '15 Dec 26', '28 Dec 26', 10000, 14000, '=HYPERLINK("https://example.com/gamma","Vacancy")', 'Example Jobs', 'gamma-1', 'Gamma Systems', 'Regional Marketing Lead', 'Exact key only', ''];
+    const response = (payload, status = 200) => Promise.resolve({ ok: status < 400, status, json: async () => payload });
+    const waitFor = async (predicate, timeout = 700) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      return Boolean(predicate());
+    };
+
+    window.JOB_TRACKER_CONFIG = { spreadsheetId: 'qa-sheet', googleClientId: '123-example.apps.googleusercontent.com' };
+    window.google = { accounts: { oauth2: { initTokenClient(configuration) {
+      scopes.push(configuration.scope);
+      return { requestAccessToken(options) { configuration.callback({ access_token: configuration.scope.endsWith('.readonly') ? 'read-token' : 'write-token' }); } };
+    } } } };
+    window.fetch = (url, options = {}) => {
+      const decoded = decodeURIComponent(url);
+      const method = options.method || 'GET';
+      const body = options.body ? JSON.parse(options.body) : null;
+      if (method !== 'GET') writes.push({ url: decoded, method, body, authorization: options.headers?.Authorization });
+      if (decoded.includes('/values:batchUpdate')) {
+        for (const update of body.data) {
+          if (update.range === 'Applications!C2') state.status = update.values[0][0];
+          if (update.range === 'Applications!E2') state.lastUpdate = update.values[0][0];
+          if (update.range === 'Applications!F2') state.followUp = update.values[0][0];
+        }
+        return response({ spreadsheetId: 'qa-sheet', totalUpdatedCells: 3 });
+      }
+      if (decoded.includes(':append')) {
+        state.appendedRow = body.values[0];
+        state.promoted = true;
+        return response({ updates: { updatedRange: 'Applications!A3:N3' } });
+      }
+      if (decoded.includes('Applications!A2:B2')) {
+        applicationIdentityReads += 1;
+        return response({ range: 'Applications!A2:B2', values: [['Alpha Labs', 'Marketing Director']] });
+      }
+      if (decoded.includes('Applications!C2:F2')) return response({ range: 'Applications!C2:F2', values: [[state.status, '', serial(state.lastUpdate), state.followUp ? serial(state.followUp) : '']] });
+      if (decoded.includes('Applications!A:B')) {
+        const rows = [['Company', 'Role'], ['Alpha Labs', 'Marketing Director']];
+        if (state.promoted) {
+          postAppendKeyReads += 1;
+          rows.push(['Gamma Systems', 'Regional Marketing Lead']);
+        }
+        return response({ values: rows });
+      }
+      if (decoded.includes("'Scout feed'!A2:P2")) return response({ values: [scoutRow().slice(0, 16)] });
+      if (decoded.includes("'Scout feed'!C2")) return response({ values: [[state.promoted ? 'Shortlisted' : 'Not tracked']] });
+      if (decoded.includes('Applications!A3:N3')) {
+        const appendedReadBack = [...state.appendedRow];
+        appendedReadBack[4] = serial(appendedReadBack[4]);
+        return response({ values: [appendedReadBack] });
+      }
+      if (decoded.includes('Applications!A1:N')) {
+        const rows = [applicationRow()];
+        if (state.promoted) {
+          const appended = state.appendedRow.map(value => typeof value === 'string' && value.startsWith("'") ? value.slice(1) : value);
+          if (appended[8]) appended[8] = 'Vacancy';
+          rows.push(appended);
+        }
+        return response({ values: [['Company'], ...rows] });
+      }
+      if (decoded.includes('Scout feed') && decoded.includes('A1:R')) return response({ values: [['Company'], scoutRow()] });
+      return response({ values: [[], ['', 'Job application tracker']] });
+    };
+
+    try {
+      await import('../site/src/main.mjs');
+      document.querySelector('[data-connect-form]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await waitFor(() => document.querySelector('[data-enable-edit]'));
+      document.querySelector('[data-enable-edit]').click();
+      await waitFor(() => document.querySelector('[data-workspace-mode]')?.textContent.includes('Editing enabled'));
+      check('startup stays read-only until editing is explicitly enabled', scopes[0].endsWith('.readonly') && scopes.at(-1) === 'https://www.googleapis.com/auth/spreadsheets');
+
+      document.querySelector('[data-nav="applications"]').click();
+      document.querySelector('[data-detail]').click();
+      const editForm = document.querySelector('[data-application-edit]');
+      editForm.querySelector('[name="status"]').value = 'Rejected';
+      editForm.querySelector('[name="followUpDue"]').value = '2026-12-30';
+      editForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('application update reaches verified success through production main', await waitFor(() => editForm.textContent.includes('Saved and verified in Google Sheets')));
+      const batch = writes.find(call => call.url.includes('/values:batchUpdate'));
+      check('production update writes only C2, E2 and F2 with the write token', batch?.authorization === 'Bearer write-token' && batch.body.data.map(item => item.range).join(',') === 'Applications!C2,Applications!E2,Applications!F2');
+      check('production update uses the selected values', state.status === 'Rejected' && state.followUp === '2026-12-30');
+      check('production update exact-matches the opened A:B identity before writing', applicationIdentityReads === 1);
+      document.querySelector('[data-close-dialog]').click();
+
+      document.querySelector('[data-nav="scout"]').click();
+      document.querySelector('[data-scout-detail]').click();
+      const promoteForm = document.querySelector('[data-promote-scout]');
+      promoteForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('Scout promotion reaches verified success through production main', await waitFor(() => promoteForm.textContent.includes('Promoted and verified in Google Sheets')));
+      const appends = writes.filter(call => call.url.includes(':append'));
+      check('production promotion appends exactly once with the write token', appends.length === 1 && appends[0].authorization === 'Bearer write-token');
+      check('production promotion re-reads A:B and finds exactly one appended master key', postAppendKeyReads === 1);
+      check('promoted row is Shortlisted with vacancy formula and blank CV cells', state.appendedRow?.[2] === 'Shortlisted' && state.appendedRow?.[8].includes('https://example.com/gamma') && state.appendedRow?.[9] === '' && state.appendedRow?.[10] === '');
+      check('no token is written to browser storage', !Object.values(localStorage).some(value => /read-token|write-token/.test(value)));
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+    const summary = { passed: results.filter(result => result.passed).length, failed: results.filter(result => !result.passed).length, results };
+    window.__ACTION_INTEGRATION_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

@@ -1,12 +1,16 @@
-import { requestGoogleToken, isValidClientId } from './auth.mjs';
+import { requestGoogleToken, isValidClientId, READONLY_SCOPE, WRITE_SCOPE } from './auth.mjs';
 import { loadSheetData } from './data.mjs';
+import { updateApplication, promoteScout } from './actions.mjs';
 import { mountDashboard } from './ui.mjs';
 import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, shouldAutoRefresh } from './pwa.mjs';
 
 const root = document.getElementById('app');
 const config = window.JOB_TRACKER_CONFIG || {};
 const CLIENT_ID_KEY = 'job-tracker.google-client-id';
+const AUTO_RECONNECT_KEY = 'job-tracker.auto-reconnect';
 let accessToken = null;
+let activeClientId = '';
+let currentScope = READONLY_SCOPE;
 let dashboard = null;
 let busy = false;
 let refreshController = null;
@@ -30,12 +34,23 @@ function rememberClientId(value) {
   catch { /* The app still works when browser storage is unavailable. */ }
 }
 
+function setAutoReconnect(enabled) {
+  try { localStorage.setItem(AUTO_RECONNECT_KEY, enabled ? 'on' : 'off'); }
+  catch { /* Remembered reconnect is optional when storage is unavailable. */ }
+}
+
+function autoReconnectEnabled() {
+  try { return Boolean(storedClientId()) && localStorage.getItem(AUTO_RECONNECT_KEY) !== 'off'; }
+  catch { return false; }
+}
+
 function renderLoading(message) {
   root.innerHTML = `<div class="loading-shell"><div class="loading-card"><div class="brand-lockup"><span class="brand-mark" aria-hidden="true">JT</span><div><strong>Job tracker</strong><span>Private workspace</span></div></div><div class="loading-line"></div><p role="status">${escapeHtml(message)}</p><button class="button button-secondary loading-cancel" type="button" data-cancel-connect>Cancel</button></div></div>`;
 }
 
 function renderConnect(errorMessage = '') {
   const clientId = config.googleClientId || storedClientId();
+  const remember = storedClientId() ? autoReconnectEnabled() : true;
   root.innerHTML = `
     <main class="connect-shell">
       <section class="connect-intro">
@@ -51,6 +66,7 @@ function renderConnect(errorMessage = '') {
           <label>Google OAuth client ID
             <input name="google-client-id" type="text" value="${escapeHtml(clientId)}" placeholder="123-… .apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" required>
           </label>
+          <label class="remember-option"><input name="remember-browser" type="checkbox"${remember ? ' checked' : ''}><span>Remember this browser and reconnect when my Google session allows it. Access tokens are never saved.</span></label>
           <button class="button button-primary" type="submit">Connect with Google</button>
           <details>
             <summary>One-time Google Cloud setup</summary>
@@ -67,9 +83,12 @@ function renderConnect(errorMessage = '') {
     </main>`;
 }
 
-function disconnect(message = '') {
+function disconnect(message = '', { manual = false } = {}) {
+  if (manual) setAutoReconnect(false);
   connectionAttempt += 1;
   accessToken = null;
+  activeClientId = '';
+  currentScope = READONLY_SCOPE;
   connectController?.abort();
   connectController = null;
   refreshController?.abort();
@@ -89,18 +108,107 @@ function showDashboardError(message) {
   root.querySelector('.current-view')?.prepend(error);
 }
 
+async function enableEditing() {
+  if (!dashboard || busy) return;
+  busy = true;
+  const attempt = connectionAttempt;
+  const activeDashboard = dashboard;
+  const button = root.querySelector('[data-enable-edit]');
+  if (button) { button.disabled = true; button.textContent = 'Authorizing…'; }
+  try {
+    const clientId = activeClientId;
+    const token = await requestGoogleToken(clientId, undefined, { scope: WRITE_SCOPE, prompt: 'consent' });
+    if (attempt !== connectionAttempt || dashboard !== activeDashboard) return;
+    accessToken = token;
+    currentScope = WRITE_SCOPE;
+    activeDashboard.setEditing(true);
+  } catch (error) {
+    if (attempt === connectionAttempt) showDashboardError(`Could not enable editing: ${error.message}`);
+  } finally {
+    if (attempt === connectionAttempt) busy = false;
+    if (button?.isConnected) { button.disabled = false; button.textContent = 'Enable editing'; }
+  }
+}
+
+async function performQuickAction(action) {
+  if (!dashboard || currentScope !== WRITE_SCOPE || busy) throw new Error('Enable editing and wait for the current request to finish first.');
+  busy = true;
+  const activeDashboard = dashboard;
+  const attempt = connectionAttempt;
+  const controller = new AbortController();
+  refreshController = controller;
+  const timeout = setTimeout(() => controller.abort(new Error('Quick action timed out after 20 seconds.')), 20000);
+  let result;
+  try {
+    result = await action(controller.signal);
+  } finally {
+    clearTimeout(timeout);
+    if (refreshController === controller) {
+      refreshController = null;
+      busy = false;
+    }
+  }
+  if (attempt !== connectionAttempt || dashboard !== activeDashboard) {
+    throw new Error('Session changed during the quick action. Reconnect and review the sheet before retrying.');
+  }
+  await refreshDashboard();
+  return result;
+}
+
+function todayInSingapore() {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Singapore', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+}
+
+async function updateApplicationAction(record, updates) {
+  return performQuickAction(signal => updateApplication({
+    spreadsheetId: config.spreadsheetId,
+    accessToken,
+    rowNumber: record?.sheetRow,
+    company: record?.company,
+    role: record?.role,
+    status: updates.status,
+    followUpDue: updates.followUpDue,
+    lastUpdate: todayInSingapore(),
+    signal
+  }));
+}
+
+async function promoteScoutAction(record) {
+  return performQuickAction(signal => promoteScout({
+    spreadsheetId: config.spreadsheetId,
+    accessToken,
+    record,
+    lastUpdate: todayInSingapore(),
+    signal
+  }));
+}
+
 async function refreshDashboard() {
   if (!dashboard || !accessToken || busy) return;
   busy = true;
   const controller = new AbortController();
   refreshController = controller;
-  const tokenAtStart = accessToken;
+  let tokenAtStart = accessToken;
   const button = root.querySelector('[data-refresh]');
   if (button) { button.disabled = true; button.textContent = 'Refreshing…'; }
+  const readSheet = () => loadSheetData({
+    spreadsheetId: config.spreadsheetId, accessToken: tokenAtStart, signal: controller.signal
+  });
   try {
-    const nextData = await loadSheetData({
-      spreadsheetId: config.spreadsheetId, accessToken: tokenAtStart, signal: controller.signal
-    });
+    let nextData;
+    try {
+      nextData = await readSheet();
+    } catch (error) {
+      if (controller.signal.aborted || !error.message.includes('(401)') || !autoReconnectEnabled()) throw error;
+      const clientId = activeClientId;
+      const renewedToken = await requestGoogleToken(clientId, undefined, { prompt: 'none', scope: currentScope });
+      if (controller.signal.aborted) return;
+      accessToken = renewedToken;
+      tokenAtStart = renewedToken;
+      nextData = await readSheet();
+    }
     if (controller.signal.aborted || tokenAtStart !== accessToken || !dashboard) return;
     dashboard.update(nextData, new Date());
     lastLoadedAt = Date.now();
@@ -130,25 +238,29 @@ function attemptAutoRefresh(thresholdMs) {
   if (allowed) refreshDashboard();
 }
 
-async function connect(form) {
+async function connect(form, { silent = false } = {}) {
   if (busy) return;
-  const formData = new FormData(form);
-  const clientId = String(config.googleClientId || formData.get('google-client-id') || '').trim();
+  const formData = form ? new FormData(form) : null;
+  const clientId = String(config.googleClientId || formData?.get('google-client-id') || storedClientId() || '').trim();
   if (!isValidClientId(clientId)) {
     renderConnect('Enter a valid Google OAuth web client ID. It should end in .apps.googleusercontent.com.');
     return;
   }
   rememberClientId(clientId);
+  if (formData) setAutoReconnect(formData.get('remember-browser') === 'on');
   const attempt = ++connectionAttempt;
   const controller = new AbortController();
   connectController = controller;
   let timeout;
   busy = true;
-  renderLoading('Opening secure Google sign-in…');
+  renderLoading(silent ? 'Reconnecting securely with your Google session…' : 'Opening secure Google sign-in…');
   try {
-    const token = await requestGoogleToken(clientId);
+    const token = await requestGoogleToken(clientId, undefined, { prompt: silent ? 'none' : 'consent' });
     if (attempt !== connectionAttempt) return;
+    if (silent) setAutoReconnect(true);
+    activeClientId = clientId;
     accessToken = token;
+    currentScope = READONLY_SCOPE;
     renderLoading('Reading Overview, Applications and Scout feed…');
     timeout = setTimeout(() => controller.abort(new Error('Google Sheets did not respond within 20 seconds.')), 20000);
     const data = await loadSheetData({
@@ -158,12 +270,15 @@ async function connect(form) {
     dashboard = mountDashboard(root, data, {
       lastUpdated: new Date(),
       onRefresh: refreshDashboard,
-      onSignOut: () => disconnect()
+      onEnableEdit: enableEditing,
+      onUpdateApplication: updateApplicationAction,
+      onPromoteScout: promoteScoutAction,
+      onSignOut: () => disconnect('', { manual: true })
     });
     lastLoadedAt = Date.now();
   } catch (error) {
     if (attempt !== connectionAttempt) return;
-    disconnect(`Could not connect: ${error.message}`);
+    disconnect(silent ? '' : `Could not connect: ${error.message}`);
   } finally {
     clearTimeout(timeout);
     if (attempt === connectionAttempt) {
@@ -180,7 +295,7 @@ root.addEventListener('submit', event => {
 });
 
 root.addEventListener('click', event => {
-  if (event.target.closest('[data-cancel-connect]')) disconnect();
+  if (event.target.closest('[data-cancel-connect]')) disconnect('', { manual: true });
 });
 
 window.setInterval(() => attemptAutoRefresh(0), AUTO_REFRESH_MS);
@@ -190,6 +305,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 renderConnect();
+if (autoReconnectEnabled()) connect(null, { silent: true });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href)

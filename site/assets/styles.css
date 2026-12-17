@@ -221,6 +221,14 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .detail-list > div { display: grid; grid-template-columns: 125px 1fr; gap: 18px; padding: 13px 0; border-top: 1px solid var(--border); }
 .detail-list dt { color: var(--muted); font-size: 11px; }
 .detail-list dd { margin: 0; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.quick-action-form { display: grid; gap: 13px; margin-top: 20px; padding: 16px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface-subtle); }
+.quick-action-form h3, .quick-action-form p { margin: 0; }
+.quick-action-form > div > p { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.quick-action-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.quick-action-fields label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.quick-action-fields input, .quick-action-fields select { width: 100%; min-height: 44px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; color: var(--ink); background: var(--surface); }
+.action-feedback { min-height: 18px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+@media (max-width: 520px) { .quick-action-fields { grid-template-columns: 1fr; } }
 
 /* Signed-out and loading surfaces share the same product language. */
 .connect-shell { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(360px, .8fr); background: var(--surface); }
@@ -237,6 +245,8 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .connect-form h2 { margin: 0 0 10px; font-size: 26px; letter-spacing: -.035em; }
 .connect-form > p { margin: 0 0 26px; color: var(--muted); font-size: 13px; line-height: 1.6; }
 .connect-form label { display: grid; gap: 7px; margin-bottom: 14px; color: var(--muted); font-size: 11px; font-weight: 650; }
+.connect-form .remember-option { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; margin: 2px 0 12px; line-height: 1.5; }
+.remember-option input { flex: 0 0 auto; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
 .connect-form .button { width: 100%; margin-top: 4px; }
 .connect-form details { margin-top: 20px; color: var(--muted); font-size: 12px; line-height: 1.65; }
 .connect-form summary { min-height: 44px; color: var(--ink); font-weight: 650; }

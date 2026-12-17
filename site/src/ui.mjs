@@ -33,6 +33,34 @@ function statusPill(status) {
   return `<span class="status-pill status-${slug(status)}">${escapeHtml(status || 'No status')}</span>`;
 }
 
+function dateInputValue(value) {
+  const text = String(value || '').trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const match = text.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2}|\d{4})$/);
+  if (!match) return '';
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+    .findIndex(label => label.toLowerCase() === match[2].toLowerCase()) + 1;
+  if (!month) return '';
+  const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+  return `${year}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+}
+
+function applicationEditor(record, index) {
+  const statuses = [...new Set([record.status, ...STATUS_ORDER].filter(Boolean))];
+  return `<form class="quick-action-form" data-application-edit data-index="${index}">
+    <div><h3>Quick actions</h3><p>Save writes to Google Sheets, then reads the cells back before confirming.</p></div>
+    <div class="quick-action-fields"><label>Status<select name="status" required>${statuses.map(status => `<option value="${escapeHtml(status)}"${status === record.status ? ' selected' : ''}>${escapeHtml(status === 'Skipped' ? 'Skipped / Not interested' : status)}</option>`).join('')}</select></label>
+    <label>Follow-up due<input name="followUpDue" type="date" value="${escapeHtml(dateInputValue(record.followUpDue))}"></label></div>
+    <button class="button button-primary" type="submit">Save and verify</button><p class="action-feedback" role="status" aria-live="polite"></p>
+  </form>`;
+}
+
+function scoutPromoter(record, index) {
+  const eligible = record.masterStatus === 'Not tracked' && record.linkState === 'Verified Live ✓' && record.scoutDecision !== 'passed';
+  if (!eligible) return '<p class="quiet-empty">This opening is not eligible for promotion.</p>';
+  return `<form class="quick-action-form" data-promote-scout data-index="${index}"><div><h3>Quick action</h3><p>Add one Shortlisted row to Applications. Existing Scout formulas remain untouched.</p></div><button class="button button-primary" type="submit">Promote and verify</button><p class="action-feedback" role="status" aria-live="polite"></p></form>`;
+}
+
 function cvActions(record) {
   const actions = [];
   if (record.cvPdf) actions.push(safeLink(record.cvPdf, 'PDF', 'doc-link'));
@@ -82,6 +110,7 @@ export function mountDashboard(root, data, options = {}) {
         </div>
         <div class="topbar-actions">
           <span class="connection-state"><span class="live-dot"></span>Live Google Sheet</span>
+          ${options.onEnableEdit && !options.canEdit ? '<button class="button button-quiet" type="button" data-enable-edit>Enable editing</button>' : ''}
           ${options.onRefresh ? '<button class="button button-quiet" type="button" data-refresh>Refresh</button>' : ''}
           ${options.onSignOut ? '<button class="button button-quiet" type="button" data-signout>Disconnect</button>' : ''}
         </div>
@@ -100,13 +129,14 @@ export function mountDashboard(root, data, options = {}) {
         <button type="button" data-nav="scout">Scout feed <span>${data.scout.length}</span></button>
       </nav>
       <main id="current-view" class="current-view"></main>
-      <footer class="tracker-footer"><span>Read-only · Source remains in Google Sheets</span><span>Blank CVs are not yet tailored</span></footer>
+      <footer class="tracker-footer"><span data-workspace-mode>${options.canEdit ? 'Editing enabled · Writes are read back for verification' : 'Read-only · Source remains in Google Sheets'}</span><span>Blank CVs are not yet tailored</span></footer>
     </div>
     <dialog class="record-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>`;
 
   const viewRoot = root.querySelector('#current-view');
   const dialog = root.querySelector('dialog');
   const dialogContent = root.querySelector('#dialog-content');
+  const formRecords = new WeakMap();
 
   function applicationResults() {
     const query = state.applicationSearch.toLowerCase();
@@ -270,7 +300,10 @@ export function mountDashboard(root, data, options = {}) {
         ['Applied date', record.appliedDate || 'Not confirmed'], ['Last update', record.lastUpdate || '—'],
         ['Follow-up due', record.followUpDue || 'Not scheduled'], ['Salary', formatSalary(record.minSalary, record.maxSalary, true)],
         ['Next action', record.nextAction || '—'], ['Notes / evidence', record.notes || '—']
-      ])}`;
+      ])}
+      ${options.canEdit ? applicationEditor(record, index) : ''}`;
+    const form = dialogContent.querySelector('[data-application-edit]');
+    if (form) formRecords.set(form, record);
     dialog.showModal();
   }
 
@@ -285,7 +318,10 @@ export function mountDashboard(root, data, options = {}) {
         ['Link state', record.linkState || '—'], ['Saved date', record.savedDate || '—'], ['Deadline', record.deadline || 'No deadline'],
         ['Salary', formatSalary(record.minSalary, record.maxSalary, true)], ['Source', record.source || '—'],
         ['Match basis', record.matchBasis || '—'], ['Scout stage', record.scoutStage || '—'], ['Scout ID', record.scoutId || '—']
-      ])}`;
+      ])}
+      ${options.canEdit ? scoutPromoter(record, index) : ''}`;
+    const form = dialogContent.querySelector('[data-promote-scout]');
+    if (form) formRecords.set(form, record);
     dialog.showModal();
   }
 
@@ -297,12 +333,45 @@ export function mountDashboard(root, data, options = {}) {
     const scoutDetail = event.target.closest('[data-scout-detail]');
     if (scoutDetail) { openScout(Number(scoutDetail.dataset.index)); return; }
     if (event.target.closest('[data-close-dialog]')) { dialog.close(); return; }
+    if (event.target.closest('[data-enable-edit]')) { options.onEnableEdit?.(); return; }
     if (event.target.closest('[data-refresh]')) { options.onRefresh?.(); return; }
     if (event.target.closest('[data-signout]')) { options.onSignOut?.(); return; }
     if (event.target.closest('[data-reset-filters]')) {
       if (state.view === 'applications') { state.applicationSearch = ''; state.applicationStatus = ''; }
       if (state.view === 'scout') { state.scoutSearch = ''; state.scoutTriage = ''; state.scoutSource = ''; }
       renderCurrentView();
+    }
+  }, { signal: events.signal });
+
+  root.addEventListener('submit', async event => {
+    const form = event.target;
+    const applicationEdit = form.matches('[data-application-edit]');
+    const promotion = form.matches('[data-promote-scout]');
+    if (!applicationEdit && !promotion) return;
+    event.preventDefault();
+    const button = form.querySelector('button[type="submit"]');
+    const feedback = form.querySelector('.action-feedback');
+    button.disabled = true;
+    feedback.textContent = applicationEdit ? 'Writing and reading back…' : 'Promoting and verifying…';
+    try {
+      const record = formRecords.get(form);
+      if (!record) throw new Error('This record is no longer available. Close the dialog and reopen it.');
+      if (applicationEdit) {
+        if (!options.onUpdateApplication) throw new Error('Editing is not connected.');
+        const fields = new FormData(form);
+        await options.onUpdateApplication(record, {
+          status: String(fields.get('status') || ''),
+          followUpDue: String(fields.get('followUpDue') || '')
+        });
+        feedback.textContent = 'Saved and verified in Google Sheets.';
+      } else {
+        if (!options.onPromoteScout) throw new Error('Promotion is not connected.');
+        await options.onPromoteScout(record);
+        feedback.textContent = 'Promoted and verified in Google Sheets.';
+      }
+    } catch (error) {
+      feedback.textContent = error.message;
+      button.disabled = false;
     }
   }, { signal: events.signal });
 
@@ -325,6 +394,14 @@ export function mountDashboard(root, data, options = {}) {
   renderCurrentView();
   return {
     setView(view) { state.view = view; renderCurrentView(); },
+    setEditing(enabled) {
+      options.canEdit = Boolean(enabled);
+      root.querySelector('[data-enable-edit]')?.remove();
+      root.querySelector('[data-workspace-mode]').textContent = options.canEdit
+        ? 'Editing enabled · Writes are read back for verification'
+        : 'Read-only · Source remains in Google Sheets';
+      renderCurrentView();
+    },
     destroy() { events.abort(); },
     update(nextData, nextUpdated = new Date()) {
       data = nextData;

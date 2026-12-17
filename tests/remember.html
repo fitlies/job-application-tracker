@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job tracker remembered-browser tests</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <pre id="test-results">Running…</pre>
+  <script type="module">
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const failSilent = new URLSearchParams(location.search).has('fail');
+    const prompts = [];
+    const applicationRow = Array(14).fill('');
+    applicationRow[0] = 'Example Co';
+    applicationRow[1] = 'Marketing Director';
+    applicationRow[2] = 'Applied';
+    const scoutRow = Array(18).fill('');
+    scoutRow[0] = 'Example Scout';
+    scoutRow[1] = 'Head of Growth';
+    scoutRow[4] = '90';
+    const overviewRows = [[], ['', 'Job application tracker']];
+
+    localStorage.clear();
+    localStorage.setItem('job-tracker.google-client-id', '123-example.apps.googleusercontent.com');
+    window.JOB_TRACKER_CONFIG = { spreadsheetId: 'test-sheet', googleClientId: '123-example.apps.googleusercontent.com' };
+    window.google = {
+      accounts: { oauth2: {
+        initTokenClient(configuration) {
+          return {
+            requestAccessToken(options) {
+              prompts.push(options.prompt);
+              if (failSilent) configuration.error_callback({ message: 'Google confirmation is required' });
+              else configuration.callback({ access_token: 'memory-only-token' });
+            }
+          };
+        }
+      } }
+    };
+    window.fetch = url => {
+      const decoded = decodeURIComponent(url);
+      let values = overviewRows;
+      if (decoded.includes('Applications!A1:N')) values = [['Company'], applicationRow];
+      if (decoded.includes('Scout feed') && decoded.includes('A1:R')) values = [['Company'], scoutRow];
+      return Promise.resolve({ ok: true, status: 200, json: async () => ({ values }) });
+    };
+    const waitFor = async (predicate, timeout = 500) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      return Boolean(predicate());
+    };
+
+    try {
+      await import('../site/src/main.mjs');
+      check('a previously used browser attempts silent Google reconnect', await waitFor(() => prompts[0] === 'none'));
+      if (failSilent) {
+        check('failed silent reconnect returns to the normal connection form', await waitFor(() => document.querySelector('[data-connect-form]')));
+        check('failed silent reconnect does not disable the remembered preference', localStorage.getItem('job-tracker.auto-reconnect') !== 'off');
+        check('failed silent reconnect does not expose a token in storage', ![...Object.values(localStorage)].some(value => value.includes('memory-only-token')));
+      } else {
+        check('silent reconnect opens the dashboard without a submit click', await waitFor(() => document.querySelector('[data-refresh]')));
+        check('only non-secret preferences are persisted', Object.keys(localStorage).every(key => !/token|secret/i.test(key)) && ![...Object.values(localStorage)].some(value => value.includes('memory-only-token')));
+        document.querySelector('[data-signout]')?.click();
+        check('Disconnect returns to the connection form', await waitFor(() => document.querySelector('[data-connect-form]')));
+        check('Disconnect disables future automatic reconnect', localStorage.getItem('job-tracker.auto-reconnect') === 'off');
+        check('Disconnect leaves the reconnect preference visibly unchecked', document.querySelector('[name="remember-browser"]') && !document.querySelector('[name="remember-browser"]').checked);
+      }
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__REMEMBER_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://sheets.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'">
+  <title>Job Tracker isolated QA</title>
+</head>
+<body>
+  <main style="max-width:680px;margin:40px auto;padding:0 20px;font-family:Arial,sans-serif;line-height:1.5">
+    <h1>Isolated Quick Action QA</h1>
+    <p>This creates a new spreadsheet containing only synthetic Example fixtures, then tests one edit and one promotion. It never accesses the live job tracker.</p>
+    <button id="run" type="button" style="min-height:44px;padding:10px 18px">Authorize and run isolated QA</button>
+    <pre id="result" role="status">Not run.</pre>
+  </main>
+  <script src="./config.js"></script>
+  <script src="https://accounts.google.com/gsi/client"></script>
+  <script type="module" src="./qa.mjs"></script>
+</body>
+</html>

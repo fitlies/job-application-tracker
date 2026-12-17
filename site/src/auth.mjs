@@ -1,8 +1,14 @@
+export const READONLY_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+export const WRITE_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
+
 export function isValidClientId(value) {
   return /^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(String(value || '').trim());
 }
 
-export function requestGoogleToken(clientId, oauth = globalThis.google?.accounts?.oauth2) {
+export function requestGoogleToken(clientId, oauth = globalThis.google?.accounts?.oauth2, {
+  scope = READONLY_SCOPE,
+  prompt = 'consent'
+} = {}) {
   return new Promise((resolve, reject) => {
     if (!isValidClientId(clientId)) {
       reject(new Error('Enter a valid Google OAuth web client ID.'));
@@ -14,7 +20,7 @@ export function requestGoogleToken(clientId, oauth = globalThis.google?.accounts
     }
     const tokenClient = oauth.initTokenClient({
       client_id: clientId.trim(),
-      scope: 'https://www.googleapis.com/auth/spreadsheets.readonly',
+      scope,
       callback(response) {
         if (response.error) reject(new Error(response.error_description || response.error));
         else if (response.access_token) resolve(response.access_token);
@@ -24,6 +30,6 @@ export function requestGoogleToken(clientId, oauth = globalThis.google?.accounts
         reject(new Error(response.message || response.type || 'Google sign-in was not completed.'));
       }
     });
-    tokenClient.requestAccessToken({ prompt: 'consent' });
+    tokenClient.requestAccessToken({ prompt });
   });
 }

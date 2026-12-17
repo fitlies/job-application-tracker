@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job tracker Quick Action dialog tests</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <pre id="test-results">Running…</pre>
+  <script type="module">
+    import { mountDashboard } from '../site/src/ui.mjs';
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const waitFor = async (predicate, timeout = 500) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      return Boolean(predicate());
+    };
+    const application = {
+      sheetRow: 2, company: 'Alpha Labs', role: 'Marketing Director', status: 'Applied',
+      appliedDate: '17 Dec 26', lastUpdate: '17 Dec 26', followUpDue: '24 Dec 26',
+      minSalary: 8000, maxSalary: 10000, vacancy: { url: 'https://example.com/alpha', label: 'Vacancy' },
+      cvPdf: null, cvDocx: null, nextAction: 'Await response', notes: 'Fixture', emailSource: null
+    };
+    const scout = {
+      sheetRow: 4, company: 'Gamma Systems', role: 'Regional Marketing Lead', masterStatus: 'Not tracked',
+      triage: 'Review vacancy', fitScore: 96, scoutDecision: 'pending', linkState: 'Verified Live ✓',
+      savedDate: '15 Dec 26', deadline: '28 Dec 26', minSalary: 10000, maxSalary: 14000,
+      vacancy: { url: 'https://example.com/gamma', label: 'Vacancy' }, source: 'Example Jobs', scoutId: 'gamma-1',
+      masterCompanyKey: 'Gamma Systems', masterRoleKey: 'Regional Marketing Lead', matchBasis: 'Exact key only', scoutStage: ''
+    };
+    const linkedScout = { ...scout, sheetRow: 5, company: 'Delta Scout', masterStatus: 'Applied', triage: 'Already in master' };
+    const data = { overview: [], applications: [application], scout: [scout, linkedScout] };
+    let updatePayload;
+    let promotePayload;
+    let failUpdate = false;
+
+    try {
+      const dashboard = mountDashboard(document.getElementById('app'), data, {
+        onEnableEdit() { dashboard.setEditing(true); },
+        async onUpdateApplication(record, updates) {
+          if (failUpdate) throw new Error('Fixture write rejected');
+          updatePayload = { record, updates };
+        },
+        async onPromoteScout(record) { promotePayload = record; }
+      });
+      check('read-only mode offers an explicit Enable editing action', document.querySelector('[data-enable-edit]'));
+      document.querySelector('[data-detail]').click();
+      check('read-only details contain no write form', !document.querySelector('[data-application-edit]'));
+      document.querySelector('[data-close-dialog]').click();
+
+      document.querySelector('[data-enable-edit]').click();
+      check('edit mode removes the enable prompt', !document.querySelector('[data-enable-edit]'));
+      check('edit mode is identified in the footer', document.querySelector('[data-workspace-mode]')?.textContent.includes('Editing enabled'));
+      document.querySelector('[data-detail]').click();
+      const form = document.querySelector('[data-application-edit]');
+      check('edit details include status and follow-up fields', form?.querySelector('[name="status"]') && form?.querySelector('[name="followUpDue"]'));
+      check('existing formatted follow-up becomes a valid date input', form?.querySelector('[name="followUpDue"]')?.value === '2026-12-24');
+      check('Not interested maps to the existing Skipped status', [...form.querySelectorAll('[name="status"] option')].some(option => option.value === 'Skipped' && option.textContent.includes('Not interested')));
+      form.querySelector('[name="status"]').value = 'Rejected';
+      form.querySelector('[name="followUpDue"]').value = '2026-12-30';
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('save calls the write handler with row identity and edited values', await waitFor(() => updatePayload?.record.sheetRow === 2 && updatePayload.updates.status === 'Rejected' && updatePayload.updates.followUpDue === '2026-12-30'));
+      check('save reports success only after the handler verifies', await waitFor(() => form.textContent.includes('Saved and verified in Google Sheets')));
+
+      updatePayload = null;
+      dashboard.update({
+        ...data,
+        applications: [{ ...application, company: 'Wrong refreshed row', sheetRow: 90 }, { ...application, sheetRow: 3 }]
+      });
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('refresh while application form is open submits the exact originally opened record', await waitFor(() => updatePayload?.record === application));
+      dashboard.update(data);
+
+      document.querySelector('[data-close-dialog]').click();
+      failUpdate = true;
+      document.querySelector('[data-detail]').click();
+      const failedForm = document.querySelector('[data-application-edit]');
+      failedForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('failed writes show an error and re-enable retry', await waitFor(() => failedForm.textContent.includes('Fixture write rejected') && !failedForm.querySelector('button[type="submit"]').disabled));
+      check('failed writes never show the verified-success message', !failedForm.textContent.includes('Saved and verified in Google Sheets'));
+      document.querySelector('[data-close-dialog]').click();
+
+      document.querySelector('[data-nav="scout"]').click();
+      document.querySelector('[data-scout-detail="Gamma Systems"]').click();
+      const promoteForm = document.querySelector('[data-promote-scout]');
+      check('eligible live untracked Scout role offers promotion', promoteForm);
+      promoteForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('promotion calls the handler with Scout row identity', await waitFor(() => promotePayload?.sheetRow === 4));
+      check('promotion reports verification', await waitFor(() => promoteForm.textContent.includes('Promoted and verified in Google Sheets')));
+      promotePayload = null;
+      dashboard.update({
+        ...data,
+        scout: [{ ...scout, company: 'Wrong refreshed Scout row', sheetRow: 91 }, linkedScout, { ...scout, sheetRow: 8 }]
+      });
+      promoteForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      check('refresh while Scout form is open submits the exact originally opened record', await waitFor(() => promotePayload === scout));
+      dashboard.update(data);
+      document.querySelector('[data-close-dialog]').click();
+      document.querySelector('[data-scout-detail="Delta Scout"]').click();
+      check('already-linked Scout role has no promotion form', !document.querySelector('[data-promote-scout]'));
+      if (innerWidth <= 760) {
+        const undersized = [...document.querySelectorAll('dialog[open] button, dialog[open] input, dialog[open] select')]
+          .filter(element => element.getClientRects().length)
+          .filter(element => element.getBoundingClientRect().height < 44);
+        check('phone dialog controls remain at least 44px', undersized.length === 0);
+      }
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__ACTION_UI_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

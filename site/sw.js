@@ -8,6 +8,7 @@ const SHELL_FILES = [
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
   './src/main.mjs',
+  './src/actions.mjs',
   './src/pwa.mjs',
   './src/auth.mjs',
   './src/data.mjs',

@@ -29,6 +29,7 @@ export function normalizeApplications(formatted, formulas) {
     if (!row.some(cell => String(cell ?? '').trim())) return [];
     const formulaRow = formulas[index + 1] || [];
     return {
+      sheetRow: index + 2,
       company: row[0] || '',
       role: row[1] || '',
       status: row[2] || '',
@@ -52,6 +53,7 @@ export function normalizeScout(formatted, formulas) {
     if (!row.some(cell => String(cell ?? '').trim())) return [];
     const formulaRow = formulas[index + 1] || [];
     return {
+      sheetRow: index + 2,
       company: row[0] || '',
       role: row[1] || '',
       masterStatus: row[2] || '',
@@ -66,6 +68,8 @@ export function normalizeScout(formatted, formulas) {
       vacancy: parseLink(formulaRow[11]),
       source: row[12] || '',
       scoutId: row[13] || '',
+      masterCompanyKey: row[14] || '',
+      masterRoleKey: row[15] || '',
       matchBasis: row[16] || '',
       scoutStage: row[17] || ''
     };

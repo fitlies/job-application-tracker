@@ -1,15 +1,16 @@
 # Job application tracker
 
-A private, responsive, read-only front-end for the live Google Sheet with Overview, Applications and Scout feed tabs. Static HTML/CSS/JavaScript; no application backend.
+A private, responsive front-end for the live Google Sheet with Overview, Applications and Scout feed tabs. Read-only by default, with explicit opt-in editing. Static HTML/CSS/JavaScript; no application backend.
 
 ## What it does
 
-- Google OAuth sign-in with only `spreadsheets.readonly`.
+- Google OAuth sign-in starts with only `spreadsheets.readonly`; **Enable editing** separately requests `spreadsheets` for the current session.
+- Remembered browsers store only the public client ID and reconnect preference. Silent Google reconnect and token renewal leave access tokens in memory only.
 - Live counts, application search/status filters and Scout search/triage/source filters.
 - Vacancy, PDF, Word and email-evidence hyperlinks from `HYPERLINK(...)` formulas or raw HTTP(S) URLs.
 - Blank CV columns shown as **Not yet tailored**.
 - Desktop tables, phone cards, accessible detail dialogs and 44px phone touch targets.
-- Access tokens remain in memory. Only the non-secret OAuth client ID is remembered per browser.
+- Quick Actions update application status/follow-up dates and promote eligible Scout openings, with duplicate guards and post-write read-back verification.
 
 ## Install and automatic refresh
 
@@ -54,12 +55,13 @@ node --check site/src/auth.mjs
 node --check site/src/ui.mjs
 node --check site/src/main.mjs
 node --check site/src/pwa.mjs
+node --check site/src/actions.mjs
 node --check site/sw.js
 node --test tests/*.test.mjs
 node tests/browser-runner.mjs
 ```
 
-The browser runner uses installed Chrome/Chromium and covers desktop, 390px phone layouts, the open detail dialog, disconnect/reconnect during a hanging refresh, automatic-refresh triggers, and a real-time service-worker/offline-shell suite. Set `CHROME_BIN` if Chrome is not in the standard location.
+The browser runner uses installed Chrome/Chromium and covers desktop, 390px phone layouts, Quick Action dialogs and production write/read-back paths, remembered reconnects, token renewal, automatic-refresh triggers, and a real-time service-worker/offline-shell suite. Set `CHROME_BIN` if Chrome is not in the standard location.
 
 ## GitHub Pages
 

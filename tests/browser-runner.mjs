@@ -205,7 +205,12 @@ try {
   const scenarios = [
     { label: 'Desktop dashboard', file: 'browser.html', width: 1440, height: 1000 },
     { label: 'Phone dashboard', file: 'browser.html', width: 390, height: 844 },
+    { label: 'Quick Action dialogs', file: 'actions-ui.html', width: 1440, height: 1000 },
+    { label: 'Phone Quick Action dialogs', file: 'actions-ui.html', width: 390, height: 844 },
+    { label: 'Quick Action production integration', file: 'actions-integration.html', width: 1280, height: 900 },
     { label: 'Connection and reconnect', file: 'connect.html', width: 1280, height: 900 },
+    { label: 'Remembered browser reconnect', file: 'remember.html', width: 390, height: 844 },
+    { label: 'Silent reconnect fallback', file: 'remember.html?fail=1', width: 390, height: 844 },
     { label: 'Production HTML, CSP and Google library', file: 'production.html', width: 1280, height: 900, allowNetwork: true },
     { label: 'PWA shell and offline fallback', file: 'pwa.html', width: 390, height: 844, realTime: true }
   ];

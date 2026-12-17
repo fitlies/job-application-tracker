@@ -24,6 +24,7 @@ test('normalizeApplications combines display values with hyperlink formulas', ()
   ];
 
   assert.deepEqual(normalizeApplications(formatted, formulas), [{
+    sheetRow: 2,
     company: 'Example Co',
     role: 'Marketing Director',
     status: 'Shortlisted',
@@ -61,12 +62,14 @@ test('normalizeScout keeps calculated triage values and extracts vacancy links',
   ]];
 
   assert.deepEqual(normalizeScout(formatted, formulas), [{
+    sheetRow: 2,
     company: 'Example Co', role: 'Head of Growth', masterStatus: 'Not tracked',
     triage: 'Review vacancy', fitScore: 94, scoutDecision: 'pending',
     linkState: 'Verified Live ✓', savedDate: '15 Dec 26', deadline: '28 Dec 26',
     minSalary: 10000, maxSalary: 14000,
     vacancy: { url: 'https://example.com/scout', label: 'Vacancy' },
-    source: 'Example Jobs', scoutId: 'example-123', matchBasis: 'Exact key only',
+    source: 'Example Jobs', scoutId: 'example-123', masterCompanyKey: 'Example Co',
+    masterRoleKey: 'Head of Growth', matchBasis: 'Exact key only',
     scoutStage: ''
   }]);
 });
@@ -122,6 +125,7 @@ test('normalizeApplications skips blank rows without losing hyperlink alignment'
   const result = normalizeApplications([['Header'], [], populated], [['Header'], [], formulaRow]);
   assert.equal(result.length, 1);
   assert.equal(result[0].company, 'Real Co');
+  assert.equal(result[0].sheetRow, 3);
   assert.equal(result[0].vacancy.url, 'https://example.com/real');
 });
 
@@ -133,4 +137,5 @@ test('normalizeScout skips blank rows', () => {
   const result = normalizeScout([['Header'], [], populated], [['Header'], [], populated]);
   assert.equal(result.length, 1);
   assert.equal(result[0].company, 'Real Co');
+  assert.equal(result[0].sheetRow, 3);
 });

@@ -24,19 +24,33 @@
     const scoutRows = [['Company'], scoutRow];
     const overviewRows = [[], ['', 'Job application tracker']];
     let hangRequests = false;
-    let fetchDelayMs = 0;
     let fetchCalls = 0;
+    let fetchDelayMs = 0;
+    let rejectExpiredToken = false;
+    const tokenPrompts = [];
+    const tokenScopes = [];
+    const tokenClientIds = [];
 
     window.JOB_TRACKER_CONFIG = { spreadsheetId: 'test-sheet', googleClientId: '' };
     window.google = {
       accounts: { oauth2: {
-        initTokenClient(options) {
-          return { requestAccessToken() { options.callback({ access_token: 'test-token' }); } };
+        initTokenClient(configuration) {
+          tokenScopes.push(configuration.scope);
+          tokenClientIds.push(configuration.client_id);
+          return {
+            requestAccessToken(options) {
+              tokenPrompts.push(options.prompt);
+              configuration.callback({ access_token: options.prompt === 'none' ? 'renewed-token' : 'test-token' });
+            }
+          };
         }
       } }
     };
     window.fetch = (url, options = {}) => {
       fetchCalls += 1;
+      if (rejectExpiredToken && options.headers?.Authorization === 'Bearer test-token') {
+        return Promise.resolve({ ok: false, status: 401, json: async () => ({ error: { status: 'UNAUTHENTICATED' } }) });
+      }
       if (hangRequests) {
         return new Promise((resolve, reject) => {
           if (!options.signal) return;
@@ -149,6 +163,29 @@
           Date.now = realNow;
           fetchDelayMs = 0;
         }
+      }
+
+      await waitFor(() => !document.querySelector('[data-refresh]')?.disabled);
+      localStorage.setItem('job-tracker.google-client-id', '999-wrong.apps.googleusercontent.com');
+      localStorage.setItem('job-tracker.auto-reconnect', 'on');
+      rejectExpiredToken = true;
+      document.querySelector('[data-refresh]').click();
+      check('an expired token silently renews and retries without showing Connect', await waitFor(() => tokenPrompts.includes('none') && document.querySelector('[data-refresh]') && !document.querySelector('[data-refresh]').disabled && !document.querySelector('[data-connect-form]'), 700));
+
+      check('session renewal uses the connected in-memory client ID instead of changed storage', tokenClientIds.at(-1) === '123-example.apps.googleusercontent.com');
+
+      check('connected read-only session offers Enable editing', document.querySelector('[data-enable-edit]'));
+      const originalGetItem = Storage.prototype.getItem;
+      const originalSetItem = Storage.prototype.setItem;
+      try {
+        Storage.prototype.getItem = () => { throw new DOMException('Storage unavailable', 'SecurityError'); };
+        Storage.prototype.setItem = () => { throw new DOMException('Storage unwritable', 'QuotaExceededError'); };
+        document.querySelector('[data-enable-edit]')?.click();
+        check('Enable editing uses the manual in-memory client ID when storage is unavailable and unwritable', await waitFor(() => tokenScopes.includes('https://www.googleapis.com/auth/spreadsheets') && tokenClientIds.at(-1) === '123-example.apps.googleusercontent.com' && document.querySelector('[data-workspace-mode]')?.textContent.includes('Editing enabled')));
+        check('storage failure does not surface an Enable editing authorization error', !document.querySelector('.dashboard-error')?.textContent.includes('Could not enable editing'));
+      } finally {
+        Storage.prototype.getItem = originalGetItem;
+        Storage.prototype.setItem = originalSetItem;
       }
     } catch (error) {
       results.push({ name: error.stack || error.message, passed: false });

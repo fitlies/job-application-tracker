@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job tracker PWA tests</title>
+</head>
+<body>
+  <iframe id="production" src="../site/index.html" title="Production PWA under test" style="width:100%;height:480px;border:0"></iframe>
+  <pre id="test-results">Running…</pre>
+  <script type="module">
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const frame = document.getElementById('production');
+    const waitFor = async (predicate, timeout = 4000) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      return Boolean(predicate());
+    };
+    const timeout = milliseconds => new Promise((resolve, reject) => {
+      setTimeout(() => reject(new Error('Service worker did not become ready')), milliseconds);
+    });
+
+    try {
+      check('production form loads before worker inspection', await waitFor(() => frame.contentDocument?.querySelector('[data-connect-form]')));
+      const productionWindow = frame.contentWindow;
+      const registration = await Promise.race([
+        productionWindow.navigator.serviceWorker.ready,
+        timeout(2500)
+      ]);
+      check('production entry activates a service worker', Boolean(registration?.active));
+      check('service worker controls the production entry', await waitFor(() => frame.contentWindow.navigator.serviceWorker.controller));
+
+      const cacheNames = await caches.keys();
+      check('only the versioned app-shell cache is created', cacheNames.length === 1 && cacheNames[0].startsWith('job-tracker-shell-'));
+      const shellCache = await caches.open(cacheNames[0]);
+      const cachedUrls = (await shellCache.keys()).map(request => request.url);
+      const sitePath = new URL('../site/', location.href).pathname;
+      check('cached entries are limited to same-origin app-shell paths', cachedUrls.length >= 8 && cachedUrls.every(url => {
+        const parsed = new URL(url);
+        return parsed.origin === location.origin && parsed.pathname.startsWith(sitePath);
+      }));
+      check('no Google, OAuth or Sheets response is cached', cachedUrls.every(url => !/google|oauth|sheets|token/i.test(url)));
+
+      await fetch('/__TEST_OFFLINE__');
+      const offlineFrame = document.createElement('iframe');
+      offlineFrame.src = '../site/index.html?offline-acceptance=1';
+      offlineFrame.style.cssText = 'width:100%;height:360px;border:0';
+      document.body.append(offlineFrame);
+      const offlineForm = await waitFor(() => offlineFrame.contentDocument?.querySelector('[data-connect-form]'));
+      check('production connection screen renders when shell requests fail', offlineForm);
+      check('offline shell retains the configured public client ID', offlineFrame.contentWindow.JOB_TRACKER_CONFIG?.googleClientId?.endsWith('.apps.googleusercontent.com'));
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__PWA_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

@@ -23,15 +23,21 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
       - name: Check JavaScript syntax
         run: |
           node --check site/src/data.mjs
           node --check site/src/auth.mjs
           node --check site/src/ui.mjs
           node --check site/src/main.mjs
+          node --check site/src/pwa.mjs
+          node --check site/sw.js
       - name: Run unit tests
         run: node --test tests/*.test.mjs
-      - name: Run desktop, phone and reconnect browser tests
+      - name: Run desktop, phone, reconnect and PWA browser tests
         run: node tests/browser-runner.mjs
       - name: Configure Pages
         uses: actions/configure-pages@v5

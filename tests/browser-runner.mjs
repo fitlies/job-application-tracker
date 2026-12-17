@@ -28,9 +28,19 @@ function chromeExecutable() {
 }
 
 function serveProject() {
+  let shellOffline = false;
   const server = http.createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+      if (pathname === '/__TEST_OFFLINE__') {
+        shellOffline = true;
+        response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Shell requests disabled');
+        return;
+      }
+      if (shellOffline && pathname.startsWith('/site/')) {
+        response.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Simulated shell outage');
+        return;
+      }
       const filePath = path.resolve(projectRoot, `.${pathname}`);
       if (!filePath.startsWith(`${projectRoot}${path.sep}`)) {
         response.writeHead(403).end('Forbidden');
@@ -104,6 +114,88 @@ async function runChromeScenario(executable, baseUrl, scenario) {
   }
 }
 
+async function runRealTimeChromeScenario(executable, baseUrl, scenario) {
+  const profile = await mkdtemp(path.join(tmpdir(), 'job-tracker-chrome-realtime-'));
+  const args = [
+    '--headless=new', '--disable-gpu', '--disable-extensions', '--disable-background-networking',
+    '--disable-dev-shm-usage', '--no-first-run', '--force-device-scale-factor=1',
+    `--user-data-dir=${profile}`, `--window-size=${scenario.width},${scenario.height}`,
+    '--remote-debugging-port=0', 'about:blank'
+  ];
+  if (!scenario.allowNetwork) args.push('--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1');
+  if (process.env.CI) args.unshift('--no-sandbox');
+
+  let child;
+  let socket;
+  try {
+    child = spawn(executable, args, { stdio: ['ignore', 'ignore', 'pipe'] });
+    let stderr = '';
+    const browserWebSocket = await new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error(`${scenario.label}: DevTools did not start\n${stderr.slice(-2000)}`)), 15000);
+      child.stderr.on('data', chunk => {
+        stderr += chunk;
+        const match = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
+        if (match) {
+          clearTimeout(timeout);
+          resolve(match[1]);
+        }
+      });
+      child.once('error', error => {
+        clearTimeout(timeout);
+        reject(error);
+      });
+    });
+
+    socket = new WebSocket(browserWebSocket);
+    await new Promise((resolve, reject) => {
+      socket.addEventListener('open', resolve, { once: true });
+      socket.addEventListener('error', () => reject(new Error(`${scenario.label}: DevTools socket failed`)), { once: true });
+    });
+    let nextId = 0;
+    const pending = new Map();
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data);
+      if (!message.id || !pending.has(message.id)) return;
+      const { resolve, reject } = pending.get(message.id);
+      pending.delete(message.id);
+      if (message.error) reject(new Error(message.error.message));
+      else resolve(message.result);
+    });
+    const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
+      const id = ++nextId;
+      pending.set(id, { resolve, reject });
+      socket.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    });
+
+    const { targetId } = await send('Target.createTarget', { url: `${baseUrl}/tests/${scenario.file}` });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    await send('Runtime.enable', {}, sessionId);
+    const deadline = Date.now() + 15000;
+    let summary;
+    while (Date.now() < deadline) {
+      const evaluation = await send('Runtime.evaluate', {
+        expression: 'window.__PWA_RESULTS__ || null', returnByValue: true
+      }, sessionId);
+      if (evaluation.result?.value) {
+        summary = evaluation.result.value;
+        break;
+      }
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    if (!summary || !Number.isInteger(summary.passed) || summary.passed < 1 || summary.failed !== 0) {
+      throw new Error(`${scenario.label}: ${JSON.stringify(summary || { error: 'No test result' }, null, 2)}`);
+    }
+    console.log(`${scenario.label}: ${summary.passed} passed, 0 failed`);
+  } finally {
+    socket?.close();
+    if (child && child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL');
+      await new Promise(resolve => child.once('close', resolve));
+    }
+    await rm(profile, { recursive: true, force: true });
+  }
+}
+
 let server;
 try {
   server = await serveProject();
@@ -114,9 +206,13 @@ try {
     { label: 'Desktop dashboard', file: 'browser.html', width: 1440, height: 1000 },
     { label: 'Phone dashboard', file: 'browser.html', width: 390, height: 844 },
     { label: 'Connection and reconnect', file: 'connect.html', width: 1280, height: 900 },
-    { label: 'Production HTML, CSP and Google library', file: 'production.html', width: 1280, height: 900, allowNetwork: true }
+    { label: 'Production HTML, CSP and Google library', file: 'production.html', width: 1280, height: 900, allowNetwork: true },
+    { label: 'PWA shell and offline fallback', file: 'pwa.html', width: 390, height: 844, realTime: true }
   ];
-  for (const scenario of scenarios) await runChromeScenario(executable, baseUrl, scenario);
+  for (const scenario of scenarios) {
+    if (scenario.realTime) await runRealTimeChromeScenario(executable, baseUrl, scenario);
+    else await runChromeScenario(executable, baseUrl, scenario);
+  }
 } finally {
   if (server) await new Promise(resolve => server.close(resolve));
 }

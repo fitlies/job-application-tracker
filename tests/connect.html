@@ -24,6 +24,8 @@
     const scoutRows = [['Company'], scoutRow];
     const overviewRows = [[], ['', 'Job application tracker']];
     let hangRequests = false;
+    let fetchDelayMs = 0;
+    let fetchCalls = 0;
 
     window.JOB_TRACKER_CONFIG = { spreadsheetId: 'test-sheet', googleClientId: '' };
     window.google = {
@@ -34,6 +36,7 @@
       } }
     };
     window.fetch = (url, options = {}) => {
+      fetchCalls += 1;
       if (hangRequests) {
         return new Promise((resolve, reject) => {
           if (!options.signal) return;
@@ -46,7 +49,9 @@
       let values = overviewRows;
       if (decoded.includes('Applications!A1:N')) values = applicationRows;
       if (decoded.includes('Scout feed') && decoded.includes('A1:R')) values = scoutRows;
-      return Promise.resolve({ ok: true, status: 200, json: async () => ({ values }) });
+      const response = { ok: true, status: 200, json: async () => ({ values }) };
+      if (fetchDelayMs) return new Promise(resolve => setTimeout(() => resolve(response), fetchDelayMs));
+      return Promise.resolve(response);
     };
 
     const waitFor = async (predicate, timeout = 500) => {
@@ -62,6 +67,12 @@
       input.value = '123-example.apps.googleusercontent.com';
       document.querySelector('[data-connect-form]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
       await new Promise(resolve => setTimeout(resolve, 0));
+    };
+    let scheduledRefreshCallback = null;
+    const nativeSetInterval = window.setInterval.bind(window);
+    window.setInterval = (callback, delay, ...args) => {
+      if (delay === 300000) scheduledRefreshCallback = callback;
+      return nativeSetInterval(callback, delay, ...args);
     };
 
     try {
@@ -103,6 +114,40 @@
           hangRequests = false;
           await submitValidClient();
           check('cancel during initial Sheets loading allows immediate retry', await waitFor(() => document.querySelector('[data-refresh]'), 300));
+        }
+      }
+
+      await waitFor(() => document.querySelector('[data-refresh]') && !document.querySelector('[data-refresh]').disabled);
+      const callsBeforeOnline = fetchCalls;
+      window.dispatchEvent(new Event('online'));
+      check('network reconnection automatically refreshes the live sheet', await waitFor(() => fetchCalls >= callsBeforeOnline + 5, 500));
+
+      await waitFor(() => !document.querySelector('[data-refresh]')?.disabled);
+      const callsBeforeVisible = fetchCalls;
+      const actualNow = Date.now;
+      Date.now = () => actualNow() + 60000;
+      try { document.dispatchEvent(new Event('visibilitychange')); } finally { Date.now = actualNow; }
+      check('returning to a visible tab after 60 seconds refreshes the sheet', await waitFor(() => fetchCalls >= callsBeforeVisible + 5, 500));
+
+      check('registers the five-minute automatic-refresh timer', typeof scheduledRefreshCallback === 'function');
+      if (typeof scheduledRefreshCallback === 'function') {
+        await waitFor(() => !document.querySelector('[data-refresh]')?.disabled);
+        const callsBeforeTimer = fetchCalls;
+        const realNow = Date.now;
+        const firstTickStartedAt = realNow();
+        let nowOffset = 300000;
+        fetchDelayMs = 20;
+        Date.now = () => realNow() + nowOffset;
+        try {
+          scheduledRefreshCallback();
+          check('five-minute timer refreshes the connected sheet', await waitFor(() => fetchCalls >= callsBeforeTimer + 5, 500));
+          await waitFor(() => !document.querySelector('[data-refresh]')?.disabled);
+          nowOffset = 600000 - (realNow() - firstTickStartedAt);
+          scheduledRefreshCallback();
+          check('consecutive five-minute timer cycles refresh despite nonzero refresh duration', await waitFor(() => fetchCalls >= callsBeforeTimer + 10, 500));
+        } finally {
+          Date.now = realNow;
+          fetchDelayMs = 0;
         }
       }
     } catch (error) {

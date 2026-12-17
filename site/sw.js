@@ -1,0 +1,65 @@
+const CACHE_NAME = 'job-tracker-shell-v1';
+const SHELL_FILES = [
+  './index.html',
+  './manifest.webmanifest',
+  './config.js',
+  './assets/styles.css',
+  './assets/icons/icon-192.png',
+  './assets/icons/icon-512.png',
+  './assets/icons/icon-maskable-512.png',
+  './src/main.mjs',
+  './src/pwa.mjs',
+  './src/auth.mjs',
+  './src/data.mjs',
+  './src/ui.mjs'
+];
+const SHELL_URLS = SHELL_FILES.map(file => new URL(file, self.registration.scope).href);
+const INDEX_URL = new URL('./index.html', self.registration.scope).href;
+const CACHE_KEYS = new Map(SHELL_URLS.map(url => [new URL(url).pathname, url]));
+
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await cache.addAll(SHELL_URLS);
+    await self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const names = await caches.keys();
+    await Promise.all(names
+      .filter(name => name.startsWith('job-tracker-shell-') && name !== CACHE_NAME)
+      .map(name => caches.delete(name)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', event => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  const scopePath = new URL(self.registration.scope).pathname;
+  const isIndexNavigation = request.mode === 'navigate'
+    && (url.pathname === scopePath || url.pathname === new URL(INDEX_URL).pathname);
+  const cacheKey = isIndexNavigation ? INDEX_URL : CACHE_KEYS.get(url.pathname);
+  if (!cacheKey) return;
+
+  event.respondWith((async () => {
+    let response;
+    try {
+      response = await fetch(request);
+      if (!response.ok || response.type !== 'basic') throw new Error('Shell response unavailable');
+    } catch {
+      const cached = await caches.match(cacheKey);
+      return cached || Response.error();
+    }
+    try {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(cacheKey, response.clone());
+    } catch { /* A fresh response remains usable when CacheStorage is unavailable. */ }
+    return response;
+  })());
+});

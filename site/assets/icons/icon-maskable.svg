@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#17221e"/>
+  <circle cx="256" cy="256" r="184" fill="#21312b"/>
+  <path d="M156 142h200" fill="none" stroke="#d8a94e" stroke-width="18" stroke-linecap="round"/>
+  <text x="256" y="330" fill="#f5f2ea" font-family="Arial, Helvetica, sans-serif" font-size="174" font-weight="700" letter-spacing="-11" text-anchor="middle">JT</text>
+</svg>

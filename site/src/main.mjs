@@ -1,6 +1,7 @@
 import { requestGoogleToken, isValidClientId } from './auth.mjs';
 import { loadSheetData } from './data.mjs';
 import { mountDashboard } from './ui.mjs';
+import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, shouldAutoRefresh } from './pwa.mjs';
 
 const root = document.getElementById('app');
 const config = window.JOB_TRACKER_CONFIG || {};
@@ -11,6 +12,7 @@ let busy = false;
 let refreshController = null;
 let connectController = null;
 let connectionAttempt = 0;
+let lastLoadedAt = 0;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>'"]/g, character => ({
@@ -101,6 +103,7 @@ async function refreshDashboard() {
     });
     if (controller.signal.aborted || tokenAtStart !== accessToken || !dashboard) return;
     dashboard.update(nextData, new Date());
+    lastLoadedAt = Date.now();
   } catch (error) {
     if (controller.signal.aborted) return;
     if (error.message.includes('(401)')) disconnect('Your Google session expired. Connect again to refresh the sheet.');
@@ -113,6 +116,18 @@ async function refreshDashboard() {
       if (currentButton) { currentButton.disabled = false; currentButton.textContent = 'Refresh'; }
     }
   }
+}
+
+function attemptAutoRefresh(thresholdMs) {
+  const allowed = shouldAutoRefresh({
+    connected: Boolean(dashboard && accessToken),
+    online: navigator.onLine,
+    visible: document.visibilityState === 'visible',
+    busy,
+    elapsedMs: Date.now() - lastLoadedAt,
+    thresholdMs
+  });
+  if (allowed) refreshDashboard();
 }
 
 async function connect(form) {
@@ -145,6 +160,7 @@ async function connect(form) {
       onRefresh: refreshDashboard,
       onSignOut: () => disconnect()
     });
+    lastLoadedAt = Date.now();
   } catch (error) {
     if (attempt !== connectionAttempt) return;
     disconnect(`Could not connect: ${error.message}`);
@@ -167,4 +183,15 @@ root.addEventListener('click', event => {
   if (event.target.closest('[data-cancel-connect]')) disconnect();
 });
 
+window.setInterval(() => attemptAutoRefresh(0), AUTO_REFRESH_MS);
+window.addEventListener('online', () => attemptAutoRefresh(0));
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') attemptAutoRefresh(RETURN_REFRESH_MS);
+});
+
 renderConnect();
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register(new URL('../sw.js', import.meta.url).href)
+    .catch(() => { /* The live app still works when service workers are unavailable. */ });
+}

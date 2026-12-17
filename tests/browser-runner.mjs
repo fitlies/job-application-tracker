@@ -205,6 +205,8 @@ try {
   const scenarios = [
     { label: 'Desktop dashboard', file: 'browser.html', width: 1440, height: 1000 },
     { label: 'Phone dashboard', file: 'browser.html', width: 390, height: 844 },
+    { label: 'Follow-up Radar', file: 'followups.html', width: 1440, height: 1000 },
+    { label: 'Phone Follow-up Radar', file: 'followups.html', width: 390, height: 844 },
     { label: 'Quick Action dialogs', file: 'actions-ui.html', width: 1440, height: 1000 },
     { label: 'Phone Quick Action dialogs', file: 'actions-ui.html', width: 390, height: 844 },
     { label: 'Quick Action production integration', file: 'actions-integration.html', width: 1280, height: 900 },

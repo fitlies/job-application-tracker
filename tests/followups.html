@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Follow-up Radar tests</title><link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div><pre id="test-results">Running…</pre>
+  <script type="module">
+    import { mountDashboard } from '../site/src/ui.mjs';
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const waitFor = async (predicate, timeout = 500) => {
+      const start = Date.now();
+      while (Date.now() - start < timeout) {
+        if (predicate()) return true;
+        await new Promise(resolve => setTimeout(resolve, 10));
+      }
+      return Boolean(predicate());
+    };
+    const app = (company, sheetRow, followUpDue, status = 'Applied') => ({
+      sheetRow, company, role: `${company} Role`, status, followUpDue,
+      appliedDate: '', lastUpdate: '17 Dec 26', minSalary: '', maxSalary: '',
+      vacancy: null, cvPdf: null, cvDocx: null, nextAction: 'Review', notes: '', emailSource: null
+    });
+    const applications = [
+      app('Delta Upcoming', 5, '24 Dec 26'),
+      app('Beta Today', 3, '17 Dec 26', 'Shortlisted'),
+      app('Alpha Overdue', 2, '16 Dec 26'),
+      app('Gamma Today', 4, '17 Dec 26', 'Shortlisted'),
+      app('Epsilon No Date', 6, ''),
+      app('Zeta Earlier Upcoming', 7, '20 Dec 26')
+    ];
+    const scout = applications.map((record, index) => ({
+      company: record.company, role: record.role,
+      masterCompanyKey: record.company, masterRoleKey: record.role,
+      fitScore: [96, 90, 80, 98, 50, 70][index]
+    }));
+    const data = { overview: [], applications, scout };
+    const actions = [];
+    let failNext = false;
+    let deferredWrite;
+    let writeBusy = false;
+    let writeAttempts = 0;
+
+    try {
+      const dashboard = mountDashboard(document.getElementById('app'), data, {
+        now: () => new Date('2026-12-17T12:00:00+08:00'),
+        canEdit: true,
+        onEnableEdit() { dashboard.setEditing(true); },
+        async onUpdateApplication(record, updates) {
+          writeAttempts += 1;
+          if (writeBusy) throw new Error('Fixture busy guard rejected overlapping write');
+          writeBusy = true;
+          try {
+            if (failNext) throw new Error('Fixture follow-up write failed');
+            const pending = deferredWrite;
+            deferredWrite = null;
+            if (pending) await pending;
+            actions.push({ record, updates });
+          } finally {
+            writeBusy = false;
+          }
+        }
+      });
+      check('adds Follow-ups to the main navigation', document.querySelector('[data-nav="followups"]'));
+      check('navigation and Overview show three urgent follow-ups', document.querySelector('[data-nav="followups"] span')?.textContent === '3' && document.querySelector('[data-followup-count]')?.textContent === '3');
+      const overviewCompanies = [...document.querySelectorAll('.action-item')].map(item => item.textContent);
+      check('Overview prioritises the overdue follow-up', overviewCompanies[0]?.includes('Alpha Overdue'));
+
+      document.querySelector('[data-nav="followups"]').click();
+      const groups = [...document.querySelectorAll('[data-followup-group]')].map(group => group.dataset.followupGroup);
+      check('renders Overdue, Due today, Upcoming and No date groups in order', groups.join(',') === 'overdue,today,upcoming,none');
+      const todayText = document.querySelector('[data-followup-group="today"]')?.textContent || '';
+      check('same-day follow-ups sort by descending Scout fit', todayText.indexOf('Gamma Today') < todayText.indexOf('Beta Today'));
+      const upcomingText = document.querySelector('[data-followup-group="upcoming"]')?.textContent || '';
+      check('higher Scout fit outranks an earlier date within Upcoming', upcomingText.indexOf('Delta Upcoming') >= 0 && upcomingText.indexOf('Zeta Earlier Upcoming') >= 0 && upcomingText.indexOf('Delta Upcoming') < upcomingText.indexOf('Zeta Earlier Upcoming'));
+      check('Singapore date is visible in the Radar heading', document.querySelector('#current-view').textContent.includes('17 Dec 2026'));
+
+      document.querySelector('[data-followup-action="done"][data-company="Beta Today"]').click();
+      check('Done uses the exact record and clears only the follow-up date', await waitFor(() => actions[0]?.record.sheetRow === 3 && actions[0].updates.status === 'Shortlisted' && actions[0].updates.followUpDue === ''));
+      check('Done reports verified success', await waitFor(() => document.querySelector('[data-followup-feedback]')?.textContent.includes('Follow-up marked done and verified')));
+
+      document.querySelector('[data-followup-action="snooze"][data-company="Delta Upcoming"]').click();
+      check('Snooze writes seven days after fixed Singapore today', await waitFor(() => actions[1]?.record.sheetRow === 5 && actions[1].updates.followUpDue === '2026-12-24'));
+      check('Snooze reports verified success', await waitFor(() => document.querySelector('[data-followup-feedback]')?.textContent.includes('Snoozed by 1 week and verified')));
+
+      failNext = true;
+      document.querySelector('[data-followup-action="done"][data-company="Beta Today"]').click();
+      check('failed inline actions show the error and no success claim', await waitFor(() => document.querySelector('[data-followup-feedback]')?.textContent.includes('Fixture follow-up write failed') && !document.querySelector('[data-followup-feedback]').textContent.includes('verified') && [...document.querySelectorAll('[data-followup-action]')].every(button => !button.disabled)));
+
+      failNext = false;
+      const attemptsBeforeOverlap = writeAttempts;
+      const actionCountBeforeOverlap = actions.length;
+      let releaseDeferredWrite;
+      deferredWrite = new Promise(resolve => { releaseDeferredWrite = resolve; });
+      document.querySelector('[data-followup-action="done"][data-company="Beta Today"]').click();
+      check('deferred first Radar action is pending in the verified-write callback', await waitFor(() => writeBusy && writeAttempts === attemptsBeforeOverlap + 1));
+      check('pending Radar write disables all current write controls', [...document.querySelectorAll('[data-followup-action]')].length > 0 && [...document.querySelectorAll('[data-followup-action]')].every(button => button.disabled));
+      dashboard.setView('followups');
+      const rerenderedControls = [...document.querySelectorAll('[data-followup-action]')];
+      check('pending Radar write disables newly rendered write controls', rerenderedControls.length > 0 && rerenderedControls.every(button => button.disabled));
+      document.querySelector('[data-followup-action="snooze"][data-company="Delta Upcoming"]').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      check('attempted second Radar action cannot enter the verified-write callback', writeAttempts === attemptsBeforeOverlap + 1 && !document.querySelector('[data-followup-feedback]').textContent.includes('busy guard'));
+      releaseDeferredWrite();
+      check('deferred first action keeps its exact record and verified success feedback', await waitFor(() => actions.length === actionCountBeforeOverlap + 1 && actions[actionCountBeforeOverlap]?.record.sheetRow === 3 && actions[actionCountBeforeOverlap].updates.followUpDue === '' && document.querySelector('[data-followup-feedback]')?.textContent.includes('Follow-up marked done and verified')));
+      check('Radar write controls re-enable after deferred success without refresh', await waitFor(() => rerenderedControls.every(button => !button.disabled)));
+
+      dashboard.setEditing(false);
+      check('read-only Radar hides write actions', !document.querySelector('[data-followup-action]'));
+      check('read-only Radar retains Details', document.querySelector('[data-detail="Epsilon No Date"]'));
+      dashboard.setEditing(true);
+      if (innerWidth <= 760) {
+        check('phone Radar has no horizontal overflow', document.documentElement.scrollWidth <= innerWidth);
+        const undersized = [...document.querySelectorAll('#current-view button')].filter(button => button.getClientRects().length).filter(button => button.getBoundingClientRect().height < 44);
+        check('phone Radar controls remain at least 44px', undersized.length === 0);
+      }
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+    const summary = { passed: results.filter(result => result.passed).length, failed: results.filter(result => !result.passed).length, results };
+    window.__FOLLOWUP_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

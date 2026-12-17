@@ -125,5 +125,6 @@ test('CI provides current Node and checks the PWA modules before browser tests',
   assert.match(workflow, /node-version: ['"]?24['"]?/);
   assert.match(workflow, /node --check site\/src\/pwa\.mjs/);
   assert.match(workflow, /node --check site\/src\/actions\.mjs/);
+  assert.match(workflow, /node --check site\/src\/dates\.mjs/);
   assert.match(workflow, /node --check site\/sw\.js/);
 });

@@ -80,7 +80,7 @@
         lastUpdated: new Date('2026-12-17T12:00:00+08:00'),
         onRefresh() {}, onSignOut() {}
       });
-      check('renders all three tab controls', document.querySelectorAll('[data-nav]').length === 3);
+      check('renders all four tab controls', document.querySelectorAll('[data-nav]').length === 4);
       document.querySelector('.sheet-notes summary').click();
       const overviewNote = document.querySelector('.sheet-notes li');
       check('renders a sheet-derived Overview note', overviewNote?.textContent === 'Update the Applications tab after each submission.' && isVisible(overviewNote));

@@ -11,6 +11,7 @@ A private, responsive front-end for the live Google Sheet with Overview, Applica
 - Blank CV columns shown as **Not yet tailored**.
 - Desktop tables, phone cards, accessible detail dialogs and 44px phone touch targets.
 - Quick Actions update application status/follow-up dates and promote eligible Scout openings, with duplicate guards and post-write read-back verification.
+- **Follow-up Radar** groups applications into Overdue, Due today, Upcoming and No date using Singapore calendar days. Done clears the date; Snooze sets it seven Singapore days ahead; both reuse verified Quick Actions. Overview shows the overdue/due-today count and prioritises dated follow-ups.
 
 ## Install and automatic refresh
 
@@ -56,6 +57,7 @@ node --check site/src/ui.mjs
 node --check site/src/main.mjs
 node --check site/src/pwa.mjs
 node --check site/src/actions.mjs
+node --check site/src/dates.mjs
 node --check site/sw.js
 node --test tests/*.test.mjs
 node tests/browser-runner.mjs

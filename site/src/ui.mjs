@@ -1,3 +1,5 @@
+import { followUpGroup, parseFollowUpDate, singaporeDateKey, snoozeDateKey, urgentFollowUpCount } from './dates.mjs';
+
 const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
 const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
 
@@ -34,15 +36,7 @@ function statusPill(status) {
 }
 
 function dateInputValue(value) {
-  const text = String(value || '').trim();
-  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
-  const match = text.match(/^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{2}|\d{4})$/);
-  if (!match) return '';
-  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-    .findIndex(label => label.toLowerCase() === match[2].toLowerCase()) + 1;
-  if (!month) return '';
-  const year = match[3].length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
-  return `${year}-${String(month).padStart(2, '0')}-${match[1].padStart(2, '0')}`;
+  return parseFollowUpDate(value);
 }
 
 function applicationEditor(record, index) {
@@ -126,8 +120,10 @@ export function mountDashboard(root, data, options = {}) {
       <nav class="view-nav" aria-label="Tracker views">
         <button type="button" data-nav="overview">Overview</button>
         <button type="button" data-nav="applications">Applications <span>${data.applications.length}</span></button>
+        <button type="button" data-nav="followups">Follow-ups <span>${urgentFollowUpCount(data.applications, singaporeDateKey(options.now ? options.now() : new Date()))}</span></button>
         <button type="button" data-nav="scout">Scout feed <span>${data.scout.length}</span></button>
       </nav>
+      <p class="followup-feedback" data-followup-feedback role="status" aria-live="polite"></p>
       <main id="current-view" class="current-view"></main>
       <footer class="tracker-footer"><span data-workspace-mode>${options.canEdit ? 'Editing enabled · Writes are read back for verification' : 'Read-only · Source remains in Google Sheets'}</span><span>Blank CVs are not yet tailored</span></footer>
     </div>
@@ -137,6 +133,43 @@ export function mountDashboard(root, data, options = {}) {
   const dialog = root.querySelector('dialog');
   const dialogContent = root.querySelector('#dialog-content');
   const formRecords = new WeakMap();
+  const inlineRecords = new WeakMap();
+  const clock = options.now || (() => new Date());
+  const todayKey = () => singaporeDateKey(clock());
+  let radarWritePending = false;
+
+  function setRadarWriteControlsDisabled(disabled) {
+    root.querySelectorAll('[data-followup-action]').forEach(button => {
+      button.disabled = disabled;
+    });
+  }
+
+  function followUpItems() {
+    const fitByRole = new Map();
+    data.scout.forEach(record => {
+      const key = `${record.masterCompanyKey || record.company}\u0000${record.masterRoleKey || record.role}`.toLowerCase();
+      fitByRole.set(key, Math.max(fitByRole.get(key) || 0, Number(record.fitScore) || 0));
+    });
+    const groupOrder = { overdue: 0, today: 1, upcoming: 2, none: 3 };
+    return data.applications.map((record, index) => {
+      const key = parseFollowUpDate(record.followUpDue);
+      const fitKey = `${record.company}\u0000${record.role}`.toLowerCase();
+      return {
+        record, index, key,
+        group: followUpGroup(record.followUpDue, todayKey()),
+        fitScore: fitByRole.get(fitKey) || 0
+      };
+    }).sort((a, b) => groupOrder[a.group] - groupOrder[b.group]
+      || b.fitScore - a.fitScore
+      || a.key.localeCompare(b.key)
+      || a.record.company.localeCompare(b.record.company));
+  }
+
+  function readableDateKey(key) {
+    return new Intl.DateTimeFormat('en-SG', {
+      day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC'
+    }).format(new Date(`${key}T00:00:00Z`));
+  }
 
   function applicationResults() {
     const query = state.applicationSearch.toLowerCase();
@@ -227,7 +260,8 @@ export function mountDashboard(root, data, options = {}) {
   function renderOverview() {
     const counts = Object.fromEntries(STATUS_ORDER.map(status => [status, data.applications.filter(record => record.status === status).length]));
     const reviewCount = data.scout.filter(record => record.triage === 'Review vacancy').length;
-    const followUps = data.applications.map((record, index) => ({ record, index })).filter(({ record }) => record.followUpDue).slice(0, 5);
+    const followUps = followUpItems().filter(item => item.key).slice(0, 5);
+    const urgentCount = urgentFollowUpCount(data.applications, todayKey());
     const scoutQueue = data.scout.map((record, index) => ({ record, index })).filter(({ record }) => ['Review vacancy', 'Interested: recheck'].includes(record.triage)).sort((a, b) => b.record.fitScore - a.record.fitScore).slice(0, 5);
     const maxStatus = Math.max(1, ...Object.values(counts));
     const notes = data.overview.map(row => row[4]).filter(value => value && value !== 'How to use').slice(0, 4);
@@ -236,6 +270,7 @@ export function mountDashboard(root, data, options = {}) {
         <div><span>Tracked roles</span><strong>${data.applications.length}</strong><small>Applications master</small></div>
         <div><span>Applied</span><strong>${counts.Applied || 0}</strong><small>Submissions in motion</small></div>
         <div><span>Shortlisted</span><strong>${counts.Shortlisted || 0}</strong><small>Fit review or tailoring</small></div>
+        <div><span>Follow-ups</span><strong data-followup-count>${urgentCount}</strong><small>Overdue or due today</small></div>
         <div><span>Scout review</span><strong>${reviewCount}</strong><small>Saved openings to assess</small></div>
       </section>
       <div class="overview-grid">
@@ -277,6 +312,32 @@ export function mountDashboard(root, data, options = {}) {
     updateScoutResults();
   }
 
+  function renderFollowUps() {
+    const items = followUpItems();
+    const groups = [
+      ['overdue', 'Overdue'], ['today', 'Due today'],
+      ['upcoming', 'Upcoming'], ['none', 'No date']
+    ];
+    viewRoot.innerHTML = `
+      <section class="view-heading followup-heading"><div><p class="eyebrow">FOLLOW-UP RADAR</p><h2>What needs your attention</h2><p class="view-description">Singapore time · ${escapeHtml(readableDateKey(todayKey()))}. Done clears the follow-up date; Snooze moves it forward one week. Every write is read back.</p></div><p class="result-count">${urgentFollowUpCount(data.applications, todayKey())} overdue or due today</p></section>
+      ${options.canEdit ? '' : '<p class="radar-note">Read-only view. Open Details to choose a date after enabling editing.</p>'}
+      <div class="followup-groups">${groups.map(([group, label]) => {
+        const groupItems = items.filter(item => item.group === group);
+        if (!groupItems.length) return '';
+        return `<section class="panel followup-group" data-followup-group="${group}"><div class="section-heading"><h2>${label}</h2><span class="result-count">${groupItems.length}</span></div><div class="followup-list">${groupItems.map((item, itemIndex) => {
+          const { record, index, key, fitScore } = item;
+          return `<article class="followup-item"><div class="followup-role"><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><div class="followup-meta">${statusPill(record.status)}<span>${escapeHtml(record.nextAction || 'Review')}</span>${fitScore ? `<span>${fitScore} fit</span>` : ''}</div></div><div class="followup-schedule"><span>${group === 'none' ? 'Follow-up' : label}</span><strong>${escapeHtml(record.followUpDue || 'Not scheduled')}</strong></div><div class="followup-actions">${options.canEdit && key ? `<button class="button button-quiet" type="button" data-followup-action="done" data-company="${escapeHtml(record.company)}" data-item="${itemIndex}">Mark done</button><button class="button button-quiet" type="button" data-followup-action="snooze" data-company="${escapeHtml(record.company)}" data-item="${itemIndex}">Snooze 1 week</button>` : ''}<button class="button button-secondary" type="button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${key ? 'Details' : 'Set date / details'}</button></div></article>`;
+        }).join('')}</div></section>`;
+      }).join('') || '<p class="quiet-empty">No tracked applications yet.</p>'}</div>`;
+    viewRoot.querySelectorAll('[data-followup-action]').forEach(button => {
+      const group = button.closest('[data-followup-group]')?.dataset.followupGroup;
+      const groupItems = items.filter(item => item.group === group);
+      const record = groupItems[Number(button.dataset.item)]?.record;
+      if (record) inlineRecords.set(button, record);
+    });
+    setRadarWriteControlsDisabled(radarWritePending);
+  }
+
   function renderCurrentView() {
     root.querySelectorAll('[data-nav]').forEach(button => {
       if (button.closest('.view-nav')) {
@@ -286,6 +347,7 @@ export function mountDashboard(root, data, options = {}) {
     });
     if (state.view === 'applications') renderApplications();
     else if (state.view === 'scout') renderScout();
+    else if (state.view === 'followups') renderFollowUps();
     else renderOverview();
   }
 
@@ -325,9 +387,39 @@ export function mountDashboard(root, data, options = {}) {
     dialog.showModal();
   }
 
+  async function handleFollowUpAction(button) {
+    if (radarWritePending) return;
+    const feedback = root.querySelector('[data-followup-feedback]');
+    const action = button.dataset.followupAction;
+    const record = inlineRecords.get(button);
+    if (!record || !options.canEdit || !options.onUpdateApplication) {
+      feedback.textContent = 'Reopen the current follow-up view and enable editing before retrying.';
+      return;
+    }
+    radarWritePending = true;
+    setRadarWriteControlsDisabled(true);
+    feedback.textContent = action === 'done' ? 'Completing follow-up and verifying…' : 'Snoozing follow-up and verifying…';
+    try {
+      await options.onUpdateApplication(record, {
+        status: record.status,
+        followUpDue: action === 'done' ? '' : snoozeDateKey(clock())
+      });
+      feedback.textContent = action === 'done'
+        ? 'Follow-up marked done and verified in Google Sheets.'
+        : 'Snoozed by 1 week and verified in Google Sheets.';
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally {
+      radarWritePending = false;
+      setRadarWriteControlsDisabled(false);
+    }
+  }
+
   root.addEventListener('click', event => {
     const nav = event.target.closest('[data-nav], [data-open-view]');
     if (nav) { state.view = nav.dataset.nav || nav.dataset.openView; renderCurrentView(); return; }
+    const followUpAction = event.target.closest('[data-followup-action]');
+    if (followUpAction) { handleFollowUpAction(followUpAction); return; }
     const detail = event.target.closest('[data-detail]');
     if (detail) { openApplication(Number(detail.dataset.index)); return; }
     const scoutDetail = event.target.closest('[data-scout-detail]');
@@ -409,6 +501,7 @@ export function mountDashboard(root, data, options = {}) {
       if (!uniqueValues(data.scout, 'triage').includes(state.scoutTriage)) state.scoutTriage = '';
       if (!uniqueValues(data.scout, 'source').includes(state.scoutSource)) state.scoutSource = '';
       root.querySelector('[data-nav="applications"] span').textContent = data.applications.length;
+      root.querySelector('[data-nav="followups"] span').textContent = urgentFollowUpCount(data.applications, todayKey());
       root.querySelector('[data-nav="scout"] span').textContent = data.scout.length;
       root.querySelector('.updated-stamp strong').textContent = new Intl.DateTimeFormat('en-SG', {
         day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'

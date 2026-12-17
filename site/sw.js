@@ -12,6 +12,7 @@ const SHELL_FILES = [
   './src/pwa.mjs',
   './src/auth.mjs',
   './src/data.mjs',
+  './src/dates.mjs',
   './src/ui.mjs'
 ];
 const SHELL_URLS = SHELL_FILES.map(file => new URL(file, self.registration.scope).href);

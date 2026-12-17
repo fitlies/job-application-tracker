@@ -72,7 +72,8 @@ button.addEventListener('click', async () => {
       spreadsheetId, accessToken: token, lastUpdate: today,
       record: {
         sheetRow: 2, company: 'QA Gamma Example', role: 'Regional Marketing Lead',
-        masterStatus: 'Not tracked', scoutDecision: 'pending', linkState: 'Verified Live ✓',
+        masterStatus: 'Not tracked', triage: 'Review vacancy', fitScore: 96,
+        scoutDecision: 'pending', linkState: 'Verified Live ✓',
         minSalary: 10000, maxSalary: 14000,
         vacancy: { url: 'https://example.com/gamma', label: 'Vacancy' },
         source: 'Example QA', scoutId: 'qa-gamma-1',

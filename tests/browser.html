@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job tracker browser tests</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <pre id="test-results" style="padding:16px">Running…</pre>
+  <script type="module">
+    import { mountDashboard } from '../site/src/ui.mjs';
+
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const data = {
+      overview: [
+        [], ['', 'Job application tracker'], ['', 'Overview'], [],
+        ['', 'Pipeline status', 'Count', '', 'How to use'],
+        ['', 'Applied', '1', '', 'Update the Applications tab after each submission.']
+      ],
+      applications: [
+        {
+          company: 'Alpha Labs', role: 'Marketing Director', status: 'Applied',
+          appliedDate: '17 Dec 26', lastUpdate: '17 Dec 26', followUpDue: '24 Dec 26',
+          minSalary: 8000, maxSalary: 10000,
+          vacancy: { url: 'https://example.com/alpha', label: 'Vacancy' },
+          cvPdf: { url: 'https://example.com/alpha.pdf', label: 'PDF' }, cvDocx: null,
+          nextAction: 'Await response', notes: 'Test row', emailSource: null
+        },
+        {
+          company: 'Beta Corp', role: 'Head of Growth', status: 'Shortlisted',
+          appliedDate: '', lastUpdate: '17 Dec 26', followUpDue: '',
+          minSalary: '', maxSalary: '',
+          vacancy: { url: 'https://example.com/beta', label: 'Vacancy' },
+          cvPdf: null, cvDocx: null, nextAction: 'Review fit', notes: '<img src="x" onerror="window.__XSS__=1">', emailSource: null
+        }
+      ],
+      scout: [{
+        company: 'Gamma Systems', role: 'Regional Marketing Lead', masterStatus: 'Not tracked',
+        triage: 'Review vacancy', fitScore: 96, scoutDecision: 'pending',
+        linkState: 'Verified Live ✓', savedDate: '15 Dec 26', deadline: '28 Dec 26',
+        minSalary: 10000, maxSalary: 14000,
+        vacancy: { url: 'https://example.com/gamma', label: 'Vacancy' },
+        source: 'Example Jobs', scoutId: 'gamma-1', matchBasis: 'Exact key only', scoutStage: ''
+      }]
+    };
+
+    try {
+      const dashboard = mountDashboard(document.getElementById('app'), data, { lastUpdated: new Date('2026-12-17T12:00:00+08:00') });
+      check('renders all three tab controls', document.querySelectorAll('[data-nav]').length === 3);
+
+      document.querySelector('[data-nav="applications"]').click();
+      check('renders application rows', document.body.textContent.includes('Alpha Labs') && document.body.textContent.includes('Beta Corp'));
+      check('renders vacancy hyperlink', document.querySelector('a[href="https://example.com/alpha"]'));
+      check('labels blank CVs as Not yet tailored', document.body.textContent.includes('Not yet tailored'));
+      check('external links use noopener', [...document.querySelectorAll('a[target="_blank"]')].every(a => a.rel.includes('noopener')));
+
+      const search = document.querySelector('[data-search]');
+      search.value = 'Alpha';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      check('search filters application rows', document.body.textContent.includes('Alpha Labs') && !document.querySelector('[data-row="Beta Corp"]'));
+
+      search.value = '';
+      search.dispatchEvent(new Event('input', { bubbles: true }));
+      const status = document.querySelector('[data-status-filter]');
+      status.value = 'Shortlisted';
+      status.dispatchEvent(new Event('change', { bubbles: true }));
+      check('status filter selects matching rows', document.querySelector('[data-row="Beta Corp"]') && !document.querySelector('[data-row="Alpha Labs"]'));
+
+      document.querySelector('[data-nav="scout"]').click();
+      check('renders Scout feed', document.body.textContent.includes('Gamma Systems') && document.body.textContent.includes('96'));
+
+      document.querySelector('[data-nav="applications"]').click();
+      document.querySelector('[data-detail="Beta Corp"]').click();
+      check('opens application detail dialog', document.querySelector('dialog[open]')?.textContent.includes('Review fit'));
+      check('escapes HTML from sheet text', !document.querySelector('dialog img') && !window.__XSS__);
+      document.querySelector('[data-close-dialog]').click();
+
+      dashboard.update({
+        ...data,
+        applications: [...data.applications, { ...data.applications[1], company: 'Delta Co', role: 'Chief Marketing Officer' }]
+      }, new Date('2026-12-17T12:05:00+08:00'));
+      check('refresh updates data without remounting', document.body.textContent.includes('Delta Co') && document.querySelector('[data-nav="applications"]').textContent.includes('3'));
+
+      dashboard.destroy();
+      document.querySelector('[data-nav="scout"]').click();
+      check('destroy detaches dashboard events', document.querySelector('#application-results'));
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__TEST_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

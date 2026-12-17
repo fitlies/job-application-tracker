@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job tracker connection tests</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <pre id="test-results">Running…</pre>
+  <script type="module">
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    window.JOB_TRACKER_CONFIG = { spreadsheetId: 'test-sheet', googleClientId: '' };
+
+    try {
+      await import('../site/src/main.mjs');
+      check('renders OAuth client ID field', document.querySelector('[name="google-client-id"]'));
+      check('shows the current origin for OAuth setup', document.body.textContent.includes(location.origin));
+      check('uses a submit button for the Google connection', document.querySelector('[data-connect-form] button[type="submit"]'));
+
+      const input = document.querySelector('[name="google-client-id"]');
+      input.value = 'invalid-client';
+      document.querySelector('[data-connect-form]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+      check('rejects a malformed client ID', document.body.textContent.includes('valid Google OAuth web client ID'));
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__CONNECT_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

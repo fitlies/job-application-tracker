@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sanitized preview — Job tracker</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+  <style>.preview-banner{margin:0;padding:7px 16px;background:#f7edcf;color:#6c4a08;text-align:center;font:12px "Avenir Next",sans-serif}</style>
+</head>
+<body>
+  <p class="preview-banner">Sanitized UI preview · no live sheet data</p>
+  <div id="app"></div>
+  <script type="module">
+    import { mountDashboard } from '../site/src/ui.mjs';
+    const link = (path, label = 'Vacancy') => ({ url: `https://example.com/${path}`, label });
+    const application = (company, role, status, followUpDue, minSalary, maxSalary, nextAction, documents = false) => ({
+      company, role, status, appliedDate: status === 'Applied' ? '17 Dec 26' : '', lastUpdate: '17 Dec 26', followUpDue,
+      minSalary, maxSalary, vacancy: link(company.toLowerCase().replaceAll(' ', '-')),
+      cvPdf: documents ? link(`${company}.pdf`, 'PDF') : null,
+      cvDocx: documents ? link(`${company}.docx`, 'Word') : null,
+      nextAction, notes: 'Sanitized preview row', emailSource: null
+    });
+    const scout = (company, role, fitScore, triage, source, deadline, minSalary = '', maxSalary = '') => ({
+      company, role, masterStatus: 'Not tracked', triage, fitScore, scoutDecision: 'pending',
+      linkState: 'Verified Live ✓', savedDate: '15 Dec 26', deadline, minSalary, maxSalary,
+      vacancy: link(company.toLowerCase().replaceAll(' ', '-')), source,
+      scoutId: company.toLowerCase(), matchBasis: 'Exact key only', scoutStage: ''
+    });
+    mountDashboard(document.getElementById('app'), {
+      overview: [[], ['', 'Job application tracker'], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], ['', '', '', '', 'Last Scout snapshot: 15 Dec 2026, 08:37 SGT. Imported 17 Dec 2026.'], ['', '', '', '', 'Review vacancies before adding; archived, passed and already tracked roles are not new leads.']],
+      applications: [
+        application('Alpha Labs', 'Head of Consumer Business', 'Applied', '24 Dec 26', 8000, 11000, 'Await response', true),
+        application('Northstar Search', 'Head of Marketing & Growth', 'Applied', '24 Dec 26', 7500, 9000, 'Await response', true),
+        application('Meridian', 'Performance Marketing Director', 'Shortlisted', '', '', '', 'Review fit'),
+        application('Civic Bank', 'Head of Digital Marketing and Analytics', 'Interview', '19 Dec 26', 10000, 13000, 'Prepare interview', true),
+        application('First Campus', 'Head of Marketing, Growth Business', 'Shortlisted', '', 8000, 10000, 'Prioritize tailoring'),
+        application('Example Tech', 'APAC Marketing Director', 'Rejected', '', '', '', 'No further action')
+      ],
+      scout: [
+        scout('Gamma Systems', 'Senior Director, Cross Border Marketing', 99, 'Review vacancy', 'Example Jobs', '28 Dec 26', 25000, 31000),
+        scout('Carousel Lane', 'Head of Regional Marketing', 97, 'Review vacancy', 'Built In Test', ''),
+        scout('Wise Example', 'APAC Marketing Director', 96, 'Already in master', 'Example Careers', ''),
+        scout('Money Labs', 'Chief Marketing Officer', 96, 'Interested: recheck', 'Example Board', ''),
+        scout('Razor Edge', 'Director, D2C Digital Marketing', 95, 'Review vacancy', 'Found It Test', '', 12000, 16000)
+      ]
+    }, { lastUpdated: new Date() });
+  </script>
+</body>
+</html>

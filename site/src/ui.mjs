@@ -1,0 +1,339 @@
+const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
+const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>'"]/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
+  })[character]);
+}
+
+function slug(value) {
+  return String(value || 'unknown').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function safeLink(link, label, className = 'text-link') {
+  if (!link?.url || !/^https?:\/\//i.test(link.url)) return '';
+  return `<a class="${className}" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(label)}<span aria-hidden="true"> ↗</span></a>`;
+}
+
+function formatSalary(min, max, precise = false) {
+  if (min === '' && max === '') return 'Undisclosed';
+  if (precise) {
+    if (min !== '' && max !== '') return `${money.format(min)}–${money.format(max)} / month`;
+    if (min !== '') return `From ${money.format(min)} / month`;
+    return `Up to ${money.format(max)} / month`;
+  }
+  const compact = value => `S$${Number(value) / 1000}k`;
+  if (min !== '' && max !== '') return `${compact(min)}–${compact(max)} / mo`;
+  if (min !== '') return `${compact(min)}+ / mo`;
+  return `Up to ${compact(max)} / mo`;
+}
+
+function statusPill(status) {
+  return `<span class="status-pill status-${slug(status)}">${escapeHtml(status || 'No status')}</span>`;
+}
+
+function cvActions(record) {
+  const actions = [];
+  if (record.cvPdf) actions.push(safeLink(record.cvPdf, 'PDF', 'doc-link'));
+  else actions.push('<span class="doc-not-ready">PDF · Not yet tailored</span>');
+  if (record.cvDocx) actions.push(safeLink(record.cvDocx, 'Word', 'doc-link'));
+  else actions.push('<span class="doc-not-ready">Word · Not yet tailored</span>');
+  return `<div class="document-actions">${actions.join('')}</div>`;
+}
+
+function uniqueValues(records, key) {
+  return [...new Set(records.map(record => record[key]).filter(Boolean))].sort();
+}
+
+function optionTags(values, selected, allLabel) {
+  return [`<option value="">${escapeHtml(allLabel)}</option>`, ...values.map(value =>
+    `<option value="${escapeHtml(value)}"${value === selected ? ' selected' : ''}>${escapeHtml(value)}</option>`
+  )].join('');
+}
+
+function emptyState(title, detail) {
+  return `<div class="empty-state"><p class="empty-title">${escapeHtml(title)}</p><p>${escapeHtml(detail)}</p><button class="button button-secondary" type="button" data-reset-filters>Clear filters</button></div>`;
+}
+
+function detailRows(rows) {
+  return `<dl class="detail-list">${rows.filter(([, value]) => value !== '' && value != null).map(([label, value]) =>
+    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
+  ).join('')}</dl>`;
+}
+
+export function mountDashboard(root, data, options = {}) {
+  const events = new AbortController();
+  const state = {
+    view: 'overview', applicationSearch: '', applicationStatus: '',
+    scoutSearch: '', scoutTriage: '', scoutSource: ''
+  };
+  const updated = options.lastUpdated || new Date();
+  const updatedLabel = new Intl.DateTimeFormat('en-SG', {
+    day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
+  }).format(updated);
+
+  root.innerHTML = `
+    <div class="tracker-shell">
+      <header class="topbar">
+        <div class="brand-lockup">
+          <span class="brand-mark" aria-hidden="true">JT</span>
+          <div><strong>Job tracker</strong><span>Private workspace</span></div>
+        </div>
+        <div class="topbar-actions">
+          <span class="connection-state"><span class="live-dot"></span>Live Google Sheet</span>
+          ${options.onRefresh ? '<button class="button button-quiet" type="button" data-refresh>Refresh</button>' : ''}
+          ${options.onSignOut ? '<button class="button button-quiet" type="button" data-signout>Disconnect</button>' : ''}
+        </div>
+      </header>
+      <div class="workspace-heading">
+        <div>
+          <p class="eyebrow">JOB SEARCH · SINGAPORE</p>
+          <h1>Your application desk</h1>
+          <p class="heading-note">Track follow-ups, open vacancies and find the right tailored CV.</p>
+        </div>
+        <div class="updated-stamp"><span>Last refreshed</span><strong>${escapeHtml(updatedLabel)}</strong></div>
+      </div>
+      <nav class="view-nav" aria-label="Tracker views">
+        <button type="button" data-nav="overview">Overview</button>
+        <button type="button" data-nav="applications">Applications <span>${data.applications.length}</span></button>
+        <button type="button" data-nav="scout">Scout feed <span>${data.scout.length}</span></button>
+      </nav>
+      <main id="current-view" class="current-view"></main>
+      <footer class="tracker-footer"><span>Read-only · Source remains in Google Sheets</span><span>Blank CVs are not yet tailored</span></footer>
+    </div>
+    <dialog class="record-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>`;
+
+  const viewRoot = root.querySelector('#current-view');
+  const dialog = root.querySelector('dialog');
+  const dialogContent = root.querySelector('#dialog-content');
+
+  function applicationResults() {
+    const query = state.applicationSearch.toLowerCase();
+    return data.applications.map((record, index) => ({ record, index })).filter(({ record }) => {
+      const matchesQuery = !query || [record.company, record.role, record.status, record.nextAction, record.notes]
+        .join(' ').toLowerCase().includes(query);
+      return matchesQuery && (!state.applicationStatus || record.status === state.applicationStatus);
+    });
+  }
+
+  function scoutResults() {
+    const query = state.scoutSearch.toLowerCase();
+    return data.scout.map((record, index) => ({ record, index })).filter(({ record }) => {
+      const matchesQuery = !query || [record.company, record.role, record.triage, record.source, record.masterStatus]
+        .join(' ').toLowerCase().includes(query);
+      return matchesQuery && (!state.scoutTriage || record.triage === state.scoutTriage) &&
+        (!state.scoutSource || record.source === state.scoutSource);
+    }).sort((a, b) => b.record.fitScore - a.record.fitScore);
+  }
+
+  function applicationRow({ record, index }) {
+    return `<tr data-row="${escapeHtml(record.company)}">
+      <td class="role-cell"><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><span>${escapeHtml(record.company)}</span></td>
+      <td>${statusPill(record.status)}</td>
+      <td><span class="cell-primary">${escapeHtml(record.followUpDue || 'Not scheduled')}</span><span class="cell-secondary">${record.appliedDate ? `Applied ${escapeHtml(record.appliedDate)}` : 'Applied date unknown'}</span></td>
+      <td class="salary-cell">${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</td>
+      <td>${escapeHtml(record.nextAction || '—')}</td>
+      <td>${cvActions(record)}</td>
+      <td>${record.vacancy ? safeLink(record.vacancy, 'Open', 'button button-small button-secondary') : '<span class="muted">No link</span>'}</td>
+    </tr>`;
+  }
+
+  function applicationCard({ record, index }) {
+    return `<article class="record-card" data-row="${escapeHtml(record.company)}">
+      <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div>${statusPill(record.status)}</div>
+      <div class="card-facts"><div><span>Follow-up</span><strong>${escapeHtml(record.followUpDue || 'Not scheduled')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
+      <p class="next-action"><span>Next action</span>${escapeHtml(record.nextAction || 'No action recorded')}</p>
+      ${cvActions(record)}
+      <div class="card-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}<button class="button button-secondary" type="button" data-detail="${escapeHtml(record.company)}" data-index="${index}">Details</button></div>
+    </article>`;
+  }
+
+  function updateApplicationResults() {
+    const results = applicationResults();
+    const target = root.querySelector('#application-results');
+    if (!target) return;
+    root.querySelector('#application-count').textContent = `${results.length} of ${data.applications.length} roles`;
+    target.innerHTML = results.length ? `
+      <div class="table-frame"><table class="data-table"><thead><tr><th>Role / company</th><th>Status</th><th>Follow-up</th><th>Salary</th><th>Next action</th><th>Tailored CV</th><th>Vacancy</th></tr></thead><tbody>${results.map(applicationRow).join('')}</tbody></table></div>
+      <div class="record-cards">${results.map(applicationCard).join('')}</div>` :
+      emptyState('No matching applications', 'Try another company, role or status.');
+  }
+
+  function scoutRow({ record, index }) {
+    return `<tr data-row="${escapeHtml(record.company)}">
+      <td class="role-cell"><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><span>${escapeHtml(record.company)}</span></td>
+      <td><div class="fit-score"><strong>${record.fitScore}</strong><span class="fit-track"><span style="width:${Math.max(0, Math.min(100, record.fitScore))}%"></span></span></div></td>
+      <td><span class="triage-label">${escapeHtml(record.triage)}</span></td>
+      <td><span class="cell-primary">${escapeHtml(record.linkState)}</span><span class="cell-secondary">Saved ${escapeHtml(record.savedDate || 'unknown')}</span></td>
+      <td>${escapeHtml(record.deadline || 'No deadline')}</td>
+      <td class="salary-cell">${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</td>
+      <td>${escapeHtml(record.source)}</td>
+      <td>${record.vacancy ? safeLink(record.vacancy, 'Open', 'button button-small button-secondary') : '<span class="muted">No link</span>'}</td>
+    </tr>`;
+  }
+
+  function scoutCard({ record, index }) {
+    return `<article class="record-card" data-row="${escapeHtml(record.company)}">
+      <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div><span class="score-badge">${record.fitScore}<small>fit</small></span></div>
+      <div class="scout-card-meta"><span class="triage-label">${escapeHtml(record.triage)}</span><span>${escapeHtml(record.linkState)}</span></div>
+      <div class="card-facts"><div><span>Deadline</span><strong>${escapeHtml(record.deadline || 'No deadline')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
+      <p class="source-line">${escapeHtml(record.source)} · Saved ${escapeHtml(record.savedDate || 'unknown')}</p>
+      <div class="card-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}<button class="button button-secondary" type="button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">Details</button></div>
+    </article>`;
+  }
+
+  function updateScoutResults() {
+    const results = scoutResults();
+    const target = root.querySelector('#scout-results');
+    if (!target) return;
+    root.querySelector('#scout-count').textContent = `${results.length} of ${data.scout.length} openings`;
+    target.innerHTML = results.length ? `
+      <div class="table-frame"><table class="data-table"><thead><tr><th>Role / company</th><th>Fit</th><th>Triage</th><th>Link state</th><th>Deadline</th><th>Salary</th><th>Source</th><th>Vacancy</th></tr></thead><tbody>${results.map(scoutRow).join('')}</tbody></table></div>
+      <div class="record-cards">${results.map(scoutCard).join('')}</div>` :
+      emptyState('No matching openings', 'Try another company, triage state or source.');
+  }
+
+  function renderOverview() {
+    const counts = Object.fromEntries(STATUS_ORDER.map(status => [status, data.applications.filter(record => record.status === status).length]));
+    const reviewCount = data.scout.filter(record => record.triage === 'Review vacancy').length;
+    const followUps = data.applications.map((record, index) => ({ record, index })).filter(({ record }) => record.followUpDue).slice(0, 5);
+    const scoutQueue = data.scout.map((record, index) => ({ record, index })).filter(({ record }) => ['Review vacancy', 'Interested: recheck'].includes(record.triage)).sort((a, b) => b.record.fitScore - a.record.fitScore).slice(0, 5);
+    const maxStatus = Math.max(1, ...Object.values(counts));
+    const notes = data.overview.map(row => row[4]).filter(value => value && value !== 'How to use').slice(0, 4);
+    viewRoot.innerHTML = `
+      <section class="stats-strip" aria-label="Pipeline summary">
+        <div><span>Tracked roles</span><strong>${data.applications.length}</strong><small>Applications master</small></div>
+        <div><span>Applied</span><strong>${counts.Applied || 0}</strong><small>Submissions in motion</small></div>
+        <div><span>Shortlisted</span><strong>${counts.Shortlisted || 0}</strong><small>Fit review or tailoring</small></div>
+        <div><span>Scout review</span><strong>${reviewCount}</strong><small>Saved openings to assess</small></div>
+      </section>
+      <div class="overview-grid">
+        <section class="panel pipeline-panel"><div class="section-heading"><div><p class="eyebrow">PIPELINE</p><h2>Where each role stands</h2></div><button class="text-button" type="button" data-open-view="applications">View all</button></div>
+          <div class="pipeline-list">${STATUS_ORDER.map(status => `<div class="pipeline-row"><span>${status}</span><span class="pipeline-track"><span style="width:${(counts[status] || 0) / maxStatus * 100}%"></span></span><strong>${counts[status] || 0}</strong></div>`).join('')}</div>
+        </section>
+        <section class="panel"><div class="section-heading"><div><p class="eyebrow">NEXT UP</p><h2>Follow-ups scheduled</h2></div></div>
+          <div class="action-list">${followUps.length ? followUps.map(({ record, index }) => `<button type="button" class="action-item" data-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="action-date">${escapeHtml(record.followUpDue)}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)} · ${escapeHtml(record.nextAction || 'Review')}</small></span><span aria-hidden="true">→</span></button>`).join('') : '<p class="quiet-empty">No follow-up dates recorded.</p>'}</div>
+        </section>
+      </div>
+      <section class="panel scout-queue"><div class="section-heading"><div><p class="eyebrow">SCOUT QUEUE</p><h2>Highest-fit openings to review</h2></div><button class="text-button" type="button" data-open-view="scout">Open Scout feed</button></div>
+        <div class="queue-list">${scoutQueue.length ? scoutQueue.map(({ record, index }) => `<button type="button" class="queue-item" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="queue-score">${record.fitScore}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)}</small></span><span class="queue-source">${escapeHtml(record.source)}</span><span class="triage-label">${escapeHtml(record.triage)}</span></button>`).join('') : '<p class="quiet-empty">No openings currently need review.</p>'}</div>
+      </section>
+      ${notes.length ? `<details class="sheet-notes"><summary>Notes from the Overview sheet</summary><ul>${notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul></details>` : ''}`;
+  }
+
+  function renderApplications() {
+    viewRoot.innerHTML = `
+      <section class="view-heading"><div><p class="eyebrow">APPLICATIONS MASTER</p><h2>Roles you’re tracking</h2></div><p id="application-count" class="result-count"></p></section>
+      <div class="filter-bar">
+        <label class="search-field"><span class="sr-only">Search applications</span><input type="search" placeholder="Search company, role, action…" value="${escapeHtml(state.applicationSearch)}" data-search></label>
+        <label><span>Status</span><select data-status-filter>${optionTags(uniqueValues(data.applications, 'status'), state.applicationStatus, 'All statuses')}</select></label>
+        <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
+      </div>
+      <div id="application-results"></div>`;
+    updateApplicationResults();
+  }
+
+  function renderScout() {
+    viewRoot.innerHTML = `
+      <section class="view-heading"><div><p class="eyebrow">SAVED OPENINGS</p><h2>Scout feed</h2><p class="view-description">Source inventory, sorted by fit. Review the vacancy before treating it as a new lead.</p></div><p id="scout-count" class="result-count"></p></section>
+      <div class="filter-bar filter-bar-wide">
+        <label class="search-field"><span class="sr-only">Search Scout feed</span><input type="search" placeholder="Search company, role, source…" value="${escapeHtml(state.scoutSearch)}" data-search></label>
+        <label><span>Triage</span><select data-triage-filter>${optionTags(uniqueValues(data.scout, 'triage'), state.scoutTriage, 'All triage states')}</select></label>
+        <label><span>Source</span><select data-source-filter>${optionTags(uniqueValues(data.scout, 'source'), state.scoutSource, 'All sources')}</select></label>
+        <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
+      </div>
+      <div id="scout-results"></div>`;
+    updateScoutResults();
+  }
+
+  function renderCurrentView() {
+    root.querySelectorAll('[data-nav]').forEach(button => {
+      if (button.closest('.view-nav')) {
+        button.classList.toggle('is-active', button.dataset.nav === state.view);
+        button.setAttribute('aria-current', button.dataset.nav === state.view ? 'page' : 'false');
+      }
+    });
+    if (state.view === 'applications') renderApplications();
+    else if (state.view === 'scout') renderScout();
+    else renderOverview();
+  }
+
+  function openApplication(index) {
+    const record = data.applications[index];
+    if (!record) return;
+    dialogContent.innerHTML = `<div class="dialog-heading"><div><p class="eyebrow">${escapeHtml(record.company)}</p><h2 id="dialog-title">${escapeHtml(record.role)}</h2></div><button class="dialog-close" type="button" data-close-dialog aria-label="Close details">×</button></div>
+      <div class="dialog-status">${statusPill(record.status)}</div>
+      <div class="dialog-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}${record.emailSource ? safeLink(record.emailSource, 'Email evidence', 'button button-secondary') : ''}</div>
+      <section><h3>Tailored documents</h3>${cvActions(record)}</section>
+      ${detailRows([
+        ['Applied date', record.appliedDate || 'Not confirmed'], ['Last update', record.lastUpdate || '—'],
+        ['Follow-up due', record.followUpDue || 'Not scheduled'], ['Salary', formatSalary(record.minSalary, record.maxSalary, true)],
+        ['Next action', record.nextAction || '—'], ['Notes / evidence', record.notes || '—']
+      ])}`;
+    dialog.showModal();
+  }
+
+  function openScout(index) {
+    const record = data.scout[index];
+    if (!record) return;
+    dialogContent.innerHTML = `<div class="dialog-heading"><div><p class="eyebrow">${escapeHtml(record.company)}</p><h2 id="dialog-title">${escapeHtml(record.role)}</h2></div><button class="dialog-close" type="button" data-close-dialog aria-label="Close details">×</button></div>
+      <div class="dialog-status"><span class="score-badge">${record.fitScore}<small>fit</small></span><span class="triage-label">${escapeHtml(record.triage)}</span></div>
+      <div class="dialog-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}</div>
+      ${detailRows([
+        ['Master status', record.masterStatus || 'Not tracked'], ['Scout decision', record.scoutDecision || '—'],
+        ['Link state', record.linkState || '—'], ['Saved date', record.savedDate || '—'], ['Deadline', record.deadline || 'No deadline'],
+        ['Salary', formatSalary(record.minSalary, record.maxSalary, true)], ['Source', record.source || '—'],
+        ['Match basis', record.matchBasis || '—'], ['Scout stage', record.scoutStage || '—'], ['Scout ID', record.scoutId || '—']
+      ])}`;
+    dialog.showModal();
+  }
+
+  root.addEventListener('click', event => {
+    const nav = event.target.closest('[data-nav], [data-open-view]');
+    if (nav) { state.view = nav.dataset.nav || nav.dataset.openView; renderCurrentView(); return; }
+    const detail = event.target.closest('[data-detail]');
+    if (detail) { openApplication(Number(detail.dataset.index)); return; }
+    const scoutDetail = event.target.closest('[data-scout-detail]');
+    if (scoutDetail) { openScout(Number(scoutDetail.dataset.index)); return; }
+    if (event.target.closest('[data-close-dialog]')) { dialog.close(); return; }
+    if (event.target.closest('[data-refresh]')) { options.onRefresh?.(); return; }
+    if (event.target.closest('[data-signout]')) { options.onSignOut?.(); return; }
+    if (event.target.closest('[data-reset-filters]')) {
+      if (state.view === 'applications') { state.applicationSearch = ''; state.applicationStatus = ''; }
+      if (state.view === 'scout') { state.scoutSearch = ''; state.scoutTriage = ''; state.scoutSource = ''; }
+      renderCurrentView();
+    }
+  }, { signal: events.signal });
+
+  root.addEventListener('input', event => {
+    if (!event.target.matches('[data-search]')) return;
+    if (state.view === 'applications') { state.applicationSearch = event.target.value; updateApplicationResults(); }
+    if (state.view === 'scout') { state.scoutSearch = event.target.value; updateScoutResults(); }
+  }, { signal: events.signal });
+
+  root.addEventListener('change', event => {
+    if (event.target.matches('[data-status-filter]')) { state.applicationStatus = event.target.value; updateApplicationResults(); }
+    if (event.target.matches('[data-triage-filter]')) { state.scoutTriage = event.target.value; updateScoutResults(); }
+    if (event.target.matches('[data-source-filter]')) { state.scoutSource = event.target.value; updateScoutResults(); }
+  }, { signal: events.signal });
+
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  }, { signal: events.signal });
+
+  renderCurrentView();
+  return {
+    setView(view) { state.view = view; renderCurrentView(); },
+    destroy() { events.abort(); },
+    update(nextData, nextUpdated = new Date()) {
+      data = nextData;
+      root.querySelector('[data-nav="applications"] span').textContent = data.applications.length;
+      root.querySelector('[data-nav="scout"] span').textContent = data.scout.length;
+      root.querySelector('.updated-stamp strong').textContent = new Intl.DateTimeFormat('en-SG', {
+        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
+      }).format(nextUpdated);
+      renderCurrentView();
+    }
+  };
+}

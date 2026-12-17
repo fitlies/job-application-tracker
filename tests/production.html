@@ -27,6 +27,7 @@
       const doc = frame.contentDocument;
       const config = frame.contentWindow.JOB_TRACKER_CONFIG;
       check('production config loads the intended spreadsheet', config?.spreadsheetId === '1RiFP-Gfz_9oIG3ILDvD6efBs1rKBgY3xs-F_oY3Rb18');
+      check('production config includes the Job Scout web client', /^\d+-[a-z0-9-]+\.apps\.googleusercontent\.com$/.test(config?.googleClientId || ''));
       const scripts = [...doc.scripts].map(script => script.src);
       check('config loads before the production module', scripts.findIndex(src => src.includes('config.js')) >= 0 && scripts.findIndex(src => src.includes('config.js')) < scripts.findIndex(src => src.includes('main.mjs')));
       const csp = doc.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content || '';

@@ -156,6 +156,11 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .table-frame { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; }
 .data-table { width: 100%; min-width: 1140px; border-collapse: collapse; text-align: left; }
 .data-table th { padding: 13px 14px; background: #f7f8f5; border-bottom: 1px solid var(--border-strong); color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+.sort-header { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; white-space: nowrap; cursor: pointer; }
+.sort-header:hover { color: var(--ink); }
+.sort-arrow { font-size: 9px; line-height: 1; opacity: .45; }
+.sort-header.is-sorted { color: var(--ink); }
+.sort-header.is-sorted .sort-arrow { opacity: 1; color: var(--accent); }
 .data-table td { padding: 16px 14px; border-bottom: 1px solid var(--border); font-size: 12px; vertical-align: middle; }
 .data-table tbody tr:last-child td { border-bottom: 0; }
 .data-table tbody tr:hover { background: #fafbf8; }

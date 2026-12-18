@@ -3,6 +3,52 @@ import { followUpGroup, parseFollowUpDate, singaporeDateKey, snoozeDateKey, urge
 const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
 const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
 
+const APPLICATION_COLUMNS = [
+  { key: 'role', label: 'Role / company', value: record => String(record.role || record.company || '').toLowerCase() },
+  { key: 'status', label: 'Status', value: record => { const index = STATUS_ORDER.indexOf(record.status); return index === -1 ? STATUS_ORDER.length : index; } },
+  { key: 'followup', label: 'Follow-up', value: record => parseFollowUpDate(record.followUpDue) },
+  { key: 'salary', label: 'Salary', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
+  { key: 'nextAction', label: 'Next action', value: record => String(record.nextAction || '').toLowerCase() },
+  { key: 'cv', label: 'Tailored CV', value: record => (record.cvPdf ? 1 : 0) + (record.cvDocx ? 1 : 0) },
+  { key: 'vacancy', label: 'Vacancy', value: record => (record.vacancy ? 1 : 0) }
+];
+
+const SCOUT_COLUMNS = [
+  { key: 'role', label: 'Role / company', value: record => String(record.role || record.company || '').toLowerCase() },
+  { key: 'fit', label: 'Fit', value: record => Number(record.fitScore) || 0 },
+  { key: 'triage', label: 'Triage', value: record => String(record.triage || '').toLowerCase() },
+  { key: 'linkState', label: 'Link state', value: record => String(record.linkState || '').toLowerCase() },
+  { key: 'deadline', label: 'Deadline', value: record => parseFollowUpDate(record.deadline) },
+  { key: 'salary', label: 'Salary', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
+  { key: 'source', label: 'Source', value: record => String(record.source || '').toLowerCase() },
+  { key: 'vacancy', label: 'Vacancy', value: record => (record.vacancy ? 1 : 0) }
+];
+
+function compareRecords(a, b, column, dir) {
+  const av = column.value(a.record);
+  const bv = column.value(b.record);
+  const aBlank = av === '' || av == null;
+  const bBlank = bv === '' || bv == null;
+  if (aBlank && bBlank) return 0;
+  if (aBlank) return 1;
+  if (bBlank) return -1;
+  const cmp = (typeof av === 'number' && typeof bv === 'number')
+    ? av - bv
+    : String(av).localeCompare(String(bv));
+  return cmp === 0
+    ? a.record.company.localeCompare(b.record.company) || a.record.role.localeCompare(b.record.role)
+    : cmp * dir;
+}
+
+function sortableHeaders(columns, sort) {
+  return `<tr>${columns.map(column => {
+    const active = sort.key === column.key;
+    const ariaSort = active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
+    const arrow = active ? (sort.dir === 1 ? '▲' : '▼') : '↕';
+    return `<th scope="col" aria-sort="${ariaSort}"><button type="button" class="sort-header${active ? ' is-sorted' : ''}" data-sort="${column.key}" aria-label="Sort by ${escapeHtml(column.label)}">${escapeHtml(column.label)}<span class="sort-arrow" aria-hidden="true">${arrow}</span></button></th>`;
+  }).join('')}</tr>`;
+}
+
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>'"]/g, character => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;'
@@ -88,7 +134,9 @@ export function mountDashboard(root, data, options = {}) {
   const events = new AbortController();
   const state = {
     view: 'overview', applicationSearch: '', applicationStatus: '',
-    scoutSearch: '', scoutTriage: '', scoutSource: ''
+    scoutSearch: '', scoutTriage: '', scoutSource: '',
+    applicationSort: { key: '', dir: 1 },
+    scoutSort: { key: 'fit', dir: -1 }
   };
   const updated = options.lastUpdated || new Date();
   const updatedLabel = new Intl.DateTimeFormat('en-SG', {
@@ -173,21 +221,27 @@ export function mountDashboard(root, data, options = {}) {
 
   function applicationResults() {
     const query = state.applicationSearch.toLowerCase();
-    return data.applications.map((record, index) => ({ record, index })).filter(({ record }) => {
+    const results = data.applications.map((record, index) => ({ record, index })).filter(({ record }) => {
       const matchesQuery = !query || [record.company, record.role, record.status, record.nextAction, record.notes]
         .join(' ').toLowerCase().includes(query);
       return matchesQuery && (!state.applicationStatus || record.status === state.applicationStatus);
     });
+    const column = APPLICATION_COLUMNS.find(candidate => candidate.key === state.applicationSort.key);
+    if (column) results.sort((a, b) => compareRecords(a, b, column, state.applicationSort.dir));
+    return results;
   }
 
   function scoutResults() {
     const query = state.scoutSearch.toLowerCase();
-    return data.scout.map((record, index) => ({ record, index })).filter(({ record }) => {
+    const results = data.scout.map((record, index) => ({ record, index })).filter(({ record }) => {
       const matchesQuery = !query || [record.company, record.role, record.triage, record.source, record.masterStatus]
         .join(' ').toLowerCase().includes(query);
       return matchesQuery && (!state.scoutTriage || record.triage === state.scoutTriage) &&
         (!state.scoutSource || record.source === state.scoutSource);
-    }).sort((a, b) => b.record.fitScore - a.record.fitScore);
+    });
+    const column = SCOUT_COLUMNS.find(candidate => candidate.key === state.scoutSort.key);
+    if (column) results.sort((a, b) => compareRecords(a, b, column, state.scoutSort.dir));
+    return results;
   }
 
   function applicationRow({ record, index }) {
@@ -218,7 +272,7 @@ export function mountDashboard(root, data, options = {}) {
     if (!target) return;
     root.querySelector('#application-count').textContent = `${results.length} of ${data.applications.length} roles`;
     target.innerHTML = results.length ? `
-      <div class="table-frame"><table class="data-table"><thead><tr><th>Role / company</th><th>Status</th><th>Follow-up</th><th>Salary</th><th>Next action</th><th>Tailored CV</th><th>Vacancy</th></tr></thead><tbody>${results.map(applicationRow).join('')}</tbody></table></div>
+      <div class="table-frame"><table class="data-table"><thead>${sortableHeaders(APPLICATION_COLUMNS, state.applicationSort)}</thead><tbody>${results.map(applicationRow).join('')}</tbody></table></div>
       <div class="record-cards">${results.map(applicationCard).join('')}</div>` :
       emptyState('No matching applications', 'Try another company, role or status.');
   }
@@ -252,7 +306,7 @@ export function mountDashboard(root, data, options = {}) {
     if (!target) return;
     root.querySelector('#scout-count').textContent = `${results.length} of ${data.scout.length} openings`;
     target.innerHTML = results.length ? `
-      <div class="table-frame"><table class="data-table"><thead><tr><th>Role / company</th><th>Fit</th><th>Triage</th><th>Link state</th><th>Deadline</th><th>Salary</th><th>Source</th><th>Vacancy</th></tr></thead><tbody>${results.map(scoutRow).join('')}</tbody></table></div>
+      <div class="table-frame"><table class="data-table"><thead>${sortableHeaders(SCOUT_COLUMNS, state.scoutSort)}</thead><tbody>${results.map(scoutRow).join('')}</tbody></table></div>
       <div class="record-cards">${results.map(scoutCard).join('')}</div>` :
       emptyState('No matching openings', 'Try another company, triage state or source.');
   }
@@ -418,6 +472,16 @@ export function mountDashboard(root, data, options = {}) {
   root.addEventListener('click', event => {
     const nav = event.target.closest('[data-nav], [data-open-view]');
     if (nav) { state.view = nav.dataset.nav || nav.dataset.openView; renderCurrentView(); return; }
+    const sortHeader = event.target.closest('[data-sort]');
+    if (sortHeader) {
+      const key = sortHeader.dataset.sort;
+      const sort = state.view === 'applications' ? state.applicationSort : state.scoutSort;
+      if (sort.key === key) sort.dir = -sort.dir;
+      else { sort.key = key; sort.dir = 1; }
+      if (state.view === 'applications') updateApplicationResults();
+      else updateScoutResults();
+      return;
+    }
     const followUpAction = event.target.closest('[data-followup-action]');
     if (followUpAction) { handleFollowUpAction(followUpAction); return; }
     const detail = event.target.closest('[data-detail]');

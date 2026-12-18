@@ -106,6 +106,21 @@
       status.value = 'Shortlisted';
       status.dispatchEvent(new Event('change', { bubbles: true }));
       check('status filter selects visible matching rows', visibleRow('Beta Corp') && !visibleRow('Alpha Labs'));
+      status.value = '';
+      status.dispatchEvent(new Event('change', { bubbles: true }));
+
+      if (innerWidth > 760) {
+        const tableOrder = () => [...document.querySelectorAll('.table-frame tbody tr')].filter(isVisible).map(row => row.dataset.row);
+        const sortHeader = key => [...document.querySelectorAll('[data-sort]')].find(el => el.dataset.sort === key);
+
+        sortHeader('role').click();
+        check('Applications: role header sorts ascending', tableOrder()[0] === 'Beta Corp');
+        sortHeader('status').click();
+        check('Applications: status sorts ascending (Applied first)', tableOrder()[0] === 'Alpha Labs');
+        sortHeader('status').click();
+        check('Applications: status sorts descending (Shortlisted first)', tableOrder()[0] === 'Beta Corp');
+        check('Applications: sorted header exposes aria-sort', sortHeader('status').closest('th').getAttribute('aria-sort') === 'descending');
+      }
 
       document.querySelector('[data-nav="scout"]').click();
       listLayoutChecks('Scout feed');
@@ -128,6 +143,17 @@
       check('Scout source filter selects visible matching rows', visibleRow('Gamma Systems') && !visibleRow('Delta Scout'));
       source.value = '';
       source.dispatchEvent(new Event('change', { bubbles: true }));
+
+      if (innerWidth > 760) {
+        const scoutOrder = () => [...document.querySelectorAll('.table-frame tbody tr')].filter(isVisible).map(row => row.dataset.row);
+        const scoutHeader = key => [...document.querySelectorAll('[data-sort]')].find(el => el.dataset.sort === key);
+        check('Scout: default sort is fit descending', scoutOrder()[0] === 'Gamma Systems');
+        scoutHeader('source').click();
+        check('Scout: source sorts ascending', scoutOrder()[0] === 'Gamma Systems');
+        scoutHeader('source').click();
+        check('Scout: source sorts descending', scoutOrder()[0] === 'Delta Scout');
+      }
+
       visibleElement('[data-scout-detail="Gamma Systems"]').click();
       const scoutDialog = document.querySelector('dialog[open]');
       check('opens Scout detail dialog with match evidence', scoutDialog?.textContent.includes('Exact key only') && scoutDialog?.textContent.includes('gamma-1'));

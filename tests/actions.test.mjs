@@ -23,8 +23,11 @@ const validUpdate = {
   role: 'Head of Growth',
   status: 'Interview',
   lastUpdate: '2026-12-17',
-  followUpDue: '2026-12-24'
+  followUpDue: '2026-12-24',
+  expected: { status: 'Applied', followUpDue: '' }
 };
+
+const freshApplicationRow = ['Example Co', 'Head of Growth', 'Applied', '', '', ''];
 
 test('updateApplication rejects invalid row numbers before fetching', async () => {
   let fetches = 0;
@@ -85,8 +88,8 @@ test('updateApplication batch-updates only C, E and F then returns verified valu
   const controller = new AbortController();
   const fetchImpl = async (url, options = {}) => {
     requests.push({ url, options });
-    if (decodeURIComponent(url).includes('Applications!A2:B2')) {
-      return jsonResponse({ range: 'Applications!A2:B2', values: [['Example Co', 'Head of Growth']] });
+    if (decodeURIComponent(url).includes('Applications!A2:F2')) {
+      return jsonResponse({ range: 'Applications!A2:F2', values: [freshApplicationRow] });
     }
     if (options.method === 'POST') {
       return jsonResponse({ spreadsheetId: 'sheet-123', totalUpdatedCells: 3 });
@@ -161,8 +164,8 @@ test('updateApplication throws when status or date read-back does not match', as
       updateApplication({
         ...validUpdate,
         fetchImpl: async (url, options = {}) => {
-          if (decodeURIComponent(url).includes('Applications!A2:B2')) {
-            return jsonResponse({ values: [['Example Co', 'Head of Growth']] });
+          if (decodeURIComponent(url).includes('Applications!A2:F2')) {
+            return jsonResponse({ values: [freshApplicationRow] });
           }
           return options.method === 'POST'
             ? jsonResponse({ totalUpdatedCells: 3 })
@@ -181,8 +184,8 @@ test('updateApplication clears a blank follow-up and accepts omitted trailing ce
     followUpDue: '',
     fetchImpl: async (url, options = {}) => {
       requests.push({ url, options });
-      if (decodeURIComponent(url).includes('Applications!A2:B2')) {
-        return jsonResponse({ values: [['Example Co', 'Head of Growth']] });
+      if (decodeURIComponent(url).includes('Applications!A2:F2')) {
+        return jsonResponse({ values: [freshApplicationRow] });
       }
       return options.method === 'POST'
         ? jsonResponse({ totalUpdatedCells: 3 })
@@ -213,8 +216,8 @@ test('updateApplication surfaces failed write and read HTTP responses', async ()
           if (call === failureAt) {
             return jsonResponse({ error: { message: 'mock failure' } }, { ok: false, status });
           }
-          if (decodeURIComponent(url).includes('Applications!A2:B2')) {
-            return jsonResponse({ values: [['Example Co', 'Head of Growth']] });
+          if (decodeURIComponent(url).includes('Applications!A2:F2')) {
+            return jsonResponse({ values: [freshApplicationRow] });
           }
           return options.method === 'POST'
             ? jsonResponse({ totalUpdatedCells: 3 })
@@ -240,8 +243,8 @@ test('updateApplication re-reads and exact-matches the opened identity immediate
     fetchImpl: async (url, options = {}) => {
       const decoded = decodeURIComponent(url);
       requests.push({ decoded, options });
-      if (decoded.includes('Applications!A2:B2')) {
-        return jsonResponse({ range: 'Applications!A2:B2', values: [['Example Co', 'Head of Growth']] });
+      if (decoded.includes('Applications!A2:F2')) {
+        return jsonResponse({ range: 'Applications!A2:F2', values: [freshApplicationRow] });
       }
       if (options.method === 'POST') return jsonResponse({ totalUpdatedCells: 3 });
       return jsonResponse({
@@ -251,12 +254,12 @@ test('updateApplication re-reads and exact-matches the opened identity immediate
     }
   });
   assert.equal(result.rowNumber, 2);
-  assert.deepEqual(requests.map(request => request.decoded.includes('Applications!A2:B2')
+  assert.deepEqual(requests.map(request => request.decoded.includes('Applications!A2:F2')
     ? 'identity'
     : request.options.method === 'POST' ? 'write' : 'read-back'), ['identity', 'write', 'read-back']);
   const identityUrl = new URL(requests[0].decoded);
-  assert.equal(identityUrl.searchParams.get('valueRenderOption'), 'UNFORMATTED_VALUE');
-  assert.equal(identityUrl.searchParams.get('dateTimeRenderOption'), 'SERIAL_NUMBER');
+  assert.equal(identityUrl.searchParams.get('valueRenderOption'), 'FORMATTED_VALUE');
+  assert.equal(identityUrl.searchParams.get('dateTimeRenderOption'), 'FORMATTED_STRING');
 });
 
 test('updateApplication rejects inserted or changed row identities before any write', async () => {
@@ -275,8 +278,8 @@ test('updateApplication rejects inserted or changed row identities before any wr
         role: 'Head of Growth',
         fetchImpl: async (url, options = {}) => {
           const decoded = decodeURIComponent(url);
-          if (decoded.includes('Applications!A2:B2')) {
-            return jsonResponse({ range: 'Applications!A2:B2', values: [freshIdentity] });
+          if (decoded.includes('Applications!A2:F2')) {
+            return jsonResponse({ range: 'Applications!A2:F2', values: [freshIdentity] });
           }
           if (options.method === 'POST') {
             writes += 1;
@@ -291,6 +294,78 @@ test('updateApplication rejects inserted or changed row identities before any wr
     );
     assert.equal(writes, 0);
   }
+});
+
+test('updateApplication accepts a matching non-blank expected follow-up date', async () => {
+  const result = await updateApplication({
+    ...validUpdate,
+    expected: { status: 'Applied', followUpDue: '2026-12-24' },
+    fetchImpl: async (url, options = {}) => {
+      const decoded = decodeURIComponent(url);
+      if (decoded.includes('Applications!A2:F2')) {
+        return jsonResponse({ values: [['Example Co', 'Head of Growth', 'Applied', '', '', '2026-12-24']] });
+      }
+      if (options.method === 'POST') return jsonResponse({ totalUpdatedCells: 3 });
+      return jsonResponse({
+        range: 'Applications!C2:F2',
+        values: [['Interview', '', testDateSerial('2026-12-17'), testDateSerial('2026-12-24')]]
+      });
+    }
+  });
+  assert.equal(result.status, 'Interview');
+  assert.equal(result.followUpDue, '2026-12-24');
+});
+
+test('updateApplication refuses a stale write when the row changed on another device', async () => {
+  const cases = [
+    { expected: { status: 'Applied', followUpDue: '' }, current: ['Example Co', 'Head of Growth', 'Interview', '', '', ''] },
+    { expected: { status: 'Applied', followUpDue: '' }, current: ['Example Co', 'Head of Growth', 'Applied', '', '', '2026-12-20'] },
+    { expected: { status: 'Applied', followUpDue: '2026-12-24' }, current: ['Example Co', 'Head of Growth', 'Applied', '', '', '2026-12-31'] },
+    { expected: { status: 'Applied', followUpDue: '2026-12-24' }, current: ['Example Co', 'Head of Growth', 'Applied', '', '', ''] },
+    { expected: { status: 'Applied', followUpDue: '2026-12-24' }, current: ['Example Co', 'Head of Growth', 'Rejected', '', '', '2026-12-31'] }
+  ];
+  for (const { expected, current } of cases) {
+    let writes = 0;
+    await assert.rejects(
+      updateApplication({
+        ...validUpdate,
+        expected,
+        fetchImpl: async (url, options = {}) => {
+          const decoded = decodeURIComponent(url);
+          if (decoded.includes('Applications!A2:F2')) {
+            return jsonResponse({ range: 'Applications!A2:F2', values: [current] });
+          }
+          if (options.method === 'POST') {
+            writes += 1;
+            return jsonResponse({ totalUpdatedCells: 3 });
+          }
+          return jsonResponse({
+            values: [['Interview', '', testDateSerial('2026-12-17'), testDateSerial('2026-12-24')]]
+          });
+        }
+      }),
+      error => {
+        assert.equal(error.code, 'UPDATE_NEEDS_RECONCILIATION');
+        assert.equal(error.needsReconciliation, true);
+        assert.match(error.message, /changed on another device/i);
+        assert.match(error.message, /refresh/i);
+        assert.match(error.message, /Nothing was written/i);
+        return true;
+      }
+    );
+    assert.equal(writes, 0);
+  }
+});
+
+test('updateApplication requires the loaded expected status and follow-up before fetching', async () => {
+  let fetches = 0;
+  for (const expected of [{}, { status: 'Applied' }, { followUpDue: '' }]) {
+    await assert.rejects(
+      updateApplication({ ...validUpdate, expected, fetchImpl: async () => { fetches += 1; } }),
+      /expected\.status and expected\.followUpDue.*required/i
+    );
+  }
+  assert.equal(fetches, 0);
 });
 
 const validScoutRecord = {

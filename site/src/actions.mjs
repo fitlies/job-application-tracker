@@ -60,6 +60,15 @@ function indeterminatePromotionError(detail, cause) {
   return error;
 }
 
+function reconciliationUpdateError(company, role) {
+  const error = new Error(
+    `Application changed on another device since you last loaded it (${company} / ${role}). Refresh to see the latest values, then retry. Nothing was written.`
+  );
+  error.code = 'UPDATE_NEEDS_RECONCILIATION';
+  error.needsReconciliation = true;
+  return error;
+}
+
 function reconciliationPromotionError(count, company, role) {
   const error = new Error(
     `Application promotion needs reconciliation: found ${count} matching Applications rows after append for ${company} / ${role}. Refresh and reconcile the sheet before retrying; no automatic retry or deletion was attempted.`
@@ -101,6 +110,7 @@ export async function updateApplication({
   status,
   followUpDue,
   lastUpdate,
+  expected = {},
   fetchImpl = fetch,
   signal
 }) {
@@ -114,15 +124,27 @@ export async function updateApplication({
   assertIsoDate(followUpDue, 'followUpDue', true);
   if (typeof company !== 'string' || !company.trim()) throw new Error('company is required');
   if (typeof role !== 'string' || !role.trim()) throw new Error('role is required');
+  if (typeof expected.status !== 'string' || typeof expected.followUpDue !== 'string') {
+    throw new Error('expected.status and expected.followUpDue (the values last loaded) are required to refuse overwriting another device\'s changes');
+  }
 
   const shared = { spreadsheetId, accessToken, fetchImpl, signal };
-  const identityRange = `Applications!A${rowNumber}:B${rowNumber}`;
+  const identityRange = `Applications!A${rowNumber}:F${rowNumber}`;
   const identity = await sheetsRequest(shared, `/values/${encodeURIComponent(identityRange)}`, {
-    query: { valueRenderOption: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'SERIAL_NUMBER' }
+    query: { valueRenderOption: 'FORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' }
   });
   const currentIdentity = identity.values?.[0] || [];
   if (currentIdentity[0] !== company || currentIdentity[1] !== role) {
     throw new Error(`Application row is stale or its identity changed at ${identityRange}; expected ${company} / ${role}`);
+  }
+  const statusMatches = blankCell(expected.status)
+    ? blankCell(currentIdentity[2])
+    : currentIdentity[2] === expected.status;
+  const followUpMatches = blankCell(expected.followUpDue)
+    ? blankCell(currentIdentity[5])
+    : currentIdentity[5] === expected.followUpDue;
+  if (!statusMatches || !followUpMatches) {
+    throw reconciliationUpdateError(company, role);
   }
   await sheetsRequest(shared, '/values:batchUpdate', {
     method: 'POST',

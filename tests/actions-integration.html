@@ -56,9 +56,9 @@
         state.promoted = true;
         return response({ updates: { updatedRange: 'Applications!A3:N3' } });
       }
-      if (decoded.includes('Applications!A2:B2')) {
+      if (decoded.includes('Applications!A2:F2')) {
         applicationIdentityReads += 1;
-        return response({ range: 'Applications!A2:B2', values: [['Alpha Labs', 'Marketing Director']] });
+        return response({ range: 'Applications!A2:F2', values: [applicationRow().slice(0, 6)] });
       }
       if (decoded.includes('Applications!C2:F2')) return response({ range: 'Applications!C2:F2', values: [[state.status, '', serial(state.lastUpdate), state.followUp ? serial(state.followUp) : '']] });
       if (decoded.includes('Applications!A:B')) {
@@ -107,7 +107,7 @@
       const batch = writes.find(call => call.url.includes('/values:batchUpdate'));
       check('production update writes only C2, E2 and F2 with the write token', batch?.authorization === 'Bearer write-token' && batch.body.data.map(item => item.range).join(',') === 'Applications!C2,Applications!E2,Applications!F2');
       check('production update uses the selected values', state.status === 'Rejected' && state.followUp === '2026-12-30');
-      check('production update exact-matches the opened A:B identity before writing', applicationIdentityReads === 1);
+      check('production update exact-matches the opened A:F identity before writing', applicationIdentityReads === 1);
       document.querySelector('[data-close-dialog]').click();
 
       document.querySelector('[data-nav="scout"]').click();

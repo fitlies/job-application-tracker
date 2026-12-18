@@ -171,6 +171,10 @@ async function updateApplicationAction(record, updates) {
     status: updates.status,
     followUpDue: updates.followUpDue,
     lastUpdate: todayInSingapore(),
+    expected: {
+      status: record?.status,
+      followUpDue: record?.followUpDue
+    },
     signal
   }));
 }

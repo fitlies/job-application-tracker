@@ -2,7 +2,7 @@ import { requestGoogleToken, isValidClientId, READONLY_SCOPE, WRITE_SCOPE } from
 import { loadSheetData } from './data.mjs';
 import { updateApplication, promoteScout } from './actions.mjs';
 import { mountDashboard } from './ui.mjs';
-import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, shouldAutoRefresh } from './pwa.mjs';
+import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, shouldAutoRefresh, updateFollowUpBadge } from './pwa.mjs';
 
 const root = document.getElementById('app');
 const config = window.JOB_TRACKER_CONFIG || {};
@@ -161,6 +161,10 @@ function todayInSingapore() {
   }).format(new Date());
 }
 
+function syncFollowUpBadge(data) {
+  updateFollowUpBadge(data?.applications || [], todayInSingapore());
+}
+
 async function updateApplicationAction(record, updates) {
   return performQuickAction(signal => updateApplication({
     spreadsheetId: config.spreadsheetId,
@@ -215,6 +219,7 @@ async function refreshDashboard() {
     }
     if (controller.signal.aborted || tokenAtStart !== accessToken || !dashboard) return;
     dashboard.update(nextData, new Date());
+    syncFollowUpBadge(nextData);
     lastLoadedAt = Date.now();
   } catch (error) {
     if (controller.signal.aborted) return;
@@ -279,6 +284,7 @@ async function connect(form, { silent = false } = {}) {
       onPromoteScout: promoteScoutAction,
       onSignOut: () => disconnect('', { manual: true })
     });
+    syncFollowUpBadge(data);
     lastLoadedAt = Date.now();
   } catch (error) {
     if (attempt !== connectionAttempt) return;

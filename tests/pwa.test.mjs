@@ -119,6 +119,37 @@ test('automatic refresh requires an online, visible, connected, idle and due ses
   assert.equal(shouldAutoRefresh({ ...eligible, elapsedMs: RETURN_REFRESH_MS, thresholdMs: RETURN_REFRESH_MS }), true);
 });
 
+test('updateFollowUpBadge sets and clears the home-screen badge by urgent count', async () => {
+  const { updateFollowUpBadge } = await import('../site/src/pwa.mjs');
+  const today = '2026-12-18';
+  const records = [
+    { followUpDue: '2026-12-17' },
+    { followUpDue: '2026-12-18' },
+    { followUpDue: '2026-12-20' },
+    { followUpDue: '' }
+  ];
+  const calls = [];
+  const nav = {
+    setAppBadge: value => calls.push(['set', value]),
+    clearAppBadge: () => calls.push(['clear'])
+  };
+  assert.equal(updateFollowUpBadge(records, today, nav), 2);
+  assert.deepEqual(calls, [['set', 2]]);
+
+  assert.equal(updateFollowUpBadge([{ followUpDue: '2026-12-20' }], today, nav), 0);
+  assert.deepEqual(calls, [['set', 2], ['clear']]);
+});
+
+test('updateFollowUpBadge tolerates missing badge support and set failures', async () => {
+  const { updateFollowUpBadge } = await import('../site/src/pwa.mjs');
+  const today = '2026-12-18';
+  const records = [{ followUpDue: '2026-12-17' }];
+  assert.equal(updateFollowUpBadge(records, today, null), 1);
+  assert.equal(updateFollowUpBadge(records, today, {}), 1);
+  const throwing = { setAppBadge: () => { throw new Error('unsupported'); }, clearAppBadge: () => {} };
+  assert.equal(updateFollowUpBadge(records, today, throwing), 1);
+});
+
 test('CI provides current Node and checks the PWA modules before browser tests', async () => {
   const workflow = await readFile(path.join(projectRoot, '.github/workflows/pages.yml'), 'utf8');
   assert.match(workflow, /uses: actions\/setup-node@v4/);

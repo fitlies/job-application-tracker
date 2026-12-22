@@ -257,12 +257,13 @@ export function mountDashboard(root, data, options = {}) {
   }
 
   function applicationCard({ record, index }) {
+    const vacancyLink = safeLink(record.vacancy, 'Open vacancy', 'button button-primary');
     return `<article class="record-card" data-row="${escapeHtml(record.company)}">
       <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div>${statusPill(record.status)}</div>
       <div class="card-facts"><div><span>Follow-up</span><strong>${escapeHtml(record.followUpDue || 'Not scheduled')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
       <p class="next-action"><span>Next action</span>${escapeHtml(record.nextAction || 'No action recorded')}</p>
       ${cvActions(record)}
-      <div class="card-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}<button class="button button-secondary" type="button" data-detail="${escapeHtml(record.company)}" data-index="${index}">Details</button></div>
+      ${vacancyLink ? `<div class="card-actions">${vacancyLink}</div>` : ''}
     </article>`;
   }
 
@@ -291,12 +292,13 @@ export function mountDashboard(root, data, options = {}) {
   }
 
   function scoutCard({ record, index }) {
+    const vacancyLink = safeLink(record.vacancy, 'Open vacancy', 'button button-primary');
     return `<article class="record-card" data-row="${escapeHtml(record.company)}">
       <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div><span class="score-badge">${record.fitScore}<small>fit</small></span></div>
       <div class="scout-card-meta"><span class="triage-label">${escapeHtml(record.triage)}</span><span>${escapeHtml(record.linkState)}</span></div>
       <div class="card-facts"><div><span>Deadline</span><strong>${escapeHtml(record.deadline || 'No deadline')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
       <p class="source-line">${escapeHtml(record.source)} · Saved ${escapeHtml(record.savedDate || 'unknown')}</p>
-      <div class="card-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}<button class="button button-secondary" type="button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">Details</button></div>
+      ${vacancyLink ? `<div class="card-actions">${vacancyLink}</div>` : ''}
     </article>`;
   }
 

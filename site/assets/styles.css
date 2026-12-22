@@ -1,5 +1,7 @@
 @charset "UTF-8";
 
+/* The Pages build publishes a versioned copy of this stylesheet. */
+
 :root {
   --canvas: #f4f5f1;
   --surface: #ffffff;

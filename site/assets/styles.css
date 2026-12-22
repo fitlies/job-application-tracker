@@ -1,6 +1,6 @@
 @charset "UTF-8";
 
-/* Pages publishes this stylesheet with a content hash so open tabs can update in place. */
+/* Pages uses this stylesheet's content hash to let open tabs load updated styles in place. */
 
 :root {
   --canvas: #f4f5f1;

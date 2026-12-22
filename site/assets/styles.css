@@ -1,6 +1,6 @@
 @charset "UTF-8";
 
-/* Pages uses this stylesheet's content hash to let open tabs load updated styles in place. */
+/* On GitHub Pages, a new stylesheet hash lets open tabs apply CSS changes in place. */
 
 :root {
   --canvas: #f4f5f1;

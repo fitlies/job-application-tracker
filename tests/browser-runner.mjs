@@ -1,10 +1,11 @@
 import http from 'node:http';
 import { createReadStream, existsSync } from 'node:fs';
-import { access, mkdtemp, rm, stat } from 'node:fs/promises';
+import { access, appendFile, cp, mkdtemp, rm, stat } from 'node:fs/promises';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildPages } from '../scripts/build-pages.mjs';
 
 const projectRoot = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const mimeTypes = {
@@ -27,11 +28,23 @@ function chromeExecutable() {
   throw new Error('Chrome/Chromium not found. Set CHROME_BIN to its executable path.');
 }
 
-function serveProject() {
+function serveProject(releases) {
   let shellOffline = false;
+  let selectedRelease = 'initial';
   const server = http.createServer(async (request, response) => {
     try {
-      const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
+      const url = new URL(request.url, 'http://127.0.0.1');
+      const pathname = decodeURIComponent(url.pathname);
+      if (pathname === '/__TEST_RELEASE__') {
+        const version = url.searchParams.get('version');
+        if (!releases.has(version)) {
+          response.writeHead(400).end('Unknown test release');
+          return;
+        }
+        selectedRelease = version;
+        response.writeHead(200).end();
+        return;
+      }
       if (pathname === '/__TEST_OFFLINE__') {
         shellOffline = true;
         response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Shell requests disabled');
@@ -41,8 +54,11 @@ function serveProject() {
         response.writeHead(503, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Simulated shell outage');
         return;
       }
-      const filePath = path.resolve(projectRoot, `.${pathname}`);
-      if (!filePath.startsWith(`${projectRoot}${path.sep}`)) {
+      const isSite = pathname.startsWith('/site/');
+      const basePath = isSite ? releases.get(selectedRelease) : projectRoot;
+      const relative = isSite ? pathname.slice('/site/'.length) : pathname.slice(1);
+      const filePath = path.resolve(basePath, relative);
+      if (!filePath.startsWith(`${basePath}${path.sep}`)) {
         response.writeHead(403).end('Forbidden');
         return;
       }
@@ -197,8 +213,17 @@ async function runRealTimeChromeScenario(executable, baseUrl, scenario) {
 }
 
 let server;
+const pages = await mkdtemp(path.join(tmpdir(), 'job-tracker-pages-test-'));
 try {
-  server = await serveProject();
+  const releases = new Map(['initial', 'second', 'third'].map(version => [version, path.join(pages, version)]));
+  const source = path.join(pages, 'source');
+  await cp(path.join(projectRoot, 'site'), source, { recursive: true });
+  await buildPages(releases.get('initial'), source);
+  for (const version of ['second', 'third']) {
+    await appendFile(path.join(source, 'assets/styles.css'), `\n:root { --tracker-release-test: ${version}; }\n`);
+    await buildPages(releases.get(version), source);
+  }
+  server = await serveProject(releases);
   const { port } = server.address();
   const executable = chromeExecutable();
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -213,6 +238,7 @@ try {
     { label: 'Connection and reconnect', file: 'connect.html', width: 1280, height: 900 },
     { label: 'Remembered browser reconnect', file: 'remember.html', width: 390, height: 844 },
     { label: 'Silent reconnect fallback', file: 'remember.html?fail=1', width: 390, height: 844 },
+    { label: 'CSS release refresh in a connected session', file: 'remember.html?release=1', width: 390, height: 844 },
     { label: 'Production HTML, CSP and Google library', file: 'production.html', width: 1280, height: 900, allowNetwork: true },
     { label: 'PWA shell and offline fallback', file: 'pwa.html', width: 390, height: 844, realTime: true }
   ];
@@ -222,4 +248,5 @@ try {
   }
 } finally {
   if (server) await new Promise(resolve => server.close(resolve));
+  await rm(pages, { recursive: true, force: true });
 }

@@ -1,4 +1,5 @@
 const CACHE_NAME = 'job-tracker-shell-v1';
+const SHELL_STYLESHEET = './assets/styles.css';
 const SHELL_FILES = [
   './index.html',
   './manifest.webmanifest',
@@ -15,14 +16,15 @@ const SHELL_FILES = [
   './src/dates.mjs',
   './src/ui.mjs'
 ];
-const SHELL_URLS = SHELL_FILES.map(file => new URL(file, self.registration.scope).href);
+const SHELL_URLS = [...new Set([...SHELL_FILES, SHELL_STYLESHEET])]
+  .map(file => new URL(file, self.registration.scope).href);
 const INDEX_URL = new URL('./index.html', self.registration.scope).href;
 const CACHE_KEYS = new Map(SHELL_URLS.map(url => [new URL(url).pathname, url]));
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await cache.addAll(SHELL_URLS);
+    await cache.addAll(SHELL_URLS.map(url => new Request(url, { cache: 'no-cache' })));
     await self.skipWaiting();
   })());
 });
@@ -44,15 +46,18 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   const scopePath = new URL(self.registration.scope).pathname;
+  const versionedStylesheet = url.pathname.startsWith(scopePath)
+    && /^assets\/styles\.[a-f0-9]{16}\.css$/.test(url.pathname.slice(scopePath.length));
   const isIndexNavigation = request.mode === 'navigate'
     && (url.pathname === scopePath || url.pathname === new URL(INDEX_URL).pathname);
-  const cacheKey = isIndexNavigation ? INDEX_URL : CACHE_KEYS.get(url.pathname);
+  const cacheKey = versionedStylesheet ? url.origin + url.pathname
+    : isIndexNavigation ? INDEX_URL : CACHE_KEYS.get(url.pathname);
   if (!cacheKey) return;
 
   event.respondWith((async () => {
     let response;
     try {
-      response = await fetch(request);
+      response = versionedStylesheet ? await fetch(request) : await fetch(request, { cache: 'no-cache' });
       if (!response.ok || response.type !== 'basic') throw new Error('Shell response unavailable');
     } catch {
       const cached = await caches.match(cacheKey);

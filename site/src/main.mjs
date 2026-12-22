@@ -2,7 +2,7 @@ import { requestGoogleToken, isValidClientId, READONLY_SCOPE, WRITE_SCOPE } from
 import { loadSheetData } from './data.mjs';
 import { updateApplication, promoteScout } from './actions.mjs';
 import { mountDashboard } from './ui.mjs';
-import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, shouldAutoRefresh, updateFollowUpBadge } from './pwa.mjs';
+import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, refreshStylesheet, shouldAutoRefresh, updateFollowUpBadge } from './pwa.mjs';
 
 const root = document.getElementById('app');
 const config = window.JOB_TRACKER_CONFIG || {};
@@ -194,6 +194,7 @@ async function promoteScoutAction(record) {
 }
 
 async function refreshDashboard() {
+  refreshStylesheet();
   if (!dashboard || !accessToken || busy) return;
   busy = true;
   const controller = new AbortController();
@@ -310,8 +311,11 @@ root.addEventListener('click', event => {
 
 window.setInterval(() => attemptAutoRefresh(0), AUTO_REFRESH_MS);
 window.addEventListener('online', () => attemptAutoRefresh(0));
+window.addEventListener('focus', refreshStylesheet);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') attemptAutoRefresh(RETURN_REFRESH_MS);
+  if (document.visibilityState !== 'visible') return;
+  refreshStylesheet();
+  attemptAutoRefresh(RETURN_REFRESH_MS);
 });
 
 renderConnect();

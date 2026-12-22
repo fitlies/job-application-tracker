@@ -38,6 +38,8 @@
       check('only the versioned app-shell cache is created', cacheNames.length === 1 && cacheNames[0].startsWith('job-tracker-shell-'));
       const shellCache = await caches.open(cacheNames[0]);
       const cachedUrls = (await shellCache.keys()).map(request => request.url);
+      check('the deployed stylesheet is cached by its versioned URL', cachedUrls.some(url =>
+        /\/assets\/styles\.[a-f0-9]{16}\.css$/.test(url)));
       const sitePath = new URL('../site/', location.href).pathname;
       check('cached entries are limited to same-origin app-shell paths', cachedUrls.length >= 8 && cachedUrls.every(url => {
         const parsed = new URL(url);
@@ -52,6 +54,9 @@
       document.body.append(offlineFrame);
       const offlineForm = await waitFor(() => offlineFrame.contentDocument?.querySelector('[data-connect-form]'));
       check('production connection screen renders when shell requests fail', offlineForm);
+      const offlineStyles = offlineFrame.contentDocument?.getElementById('tracker-styles');
+      check('the offline shell applies the cached versioned stylesheet', await waitFor(() =>
+        offlineStyles?.sheet && /\/assets\/styles\.[a-f0-9]{16}\.css$/.test(offlineStyles.href)));
       check('offline shell retains the configured public client ID', offlineFrame.contentWindow.JOB_TRACKER_CONFIG?.googleClientId?.endsWith('.apps.googleusercontent.com'));
     } catch (error) {
       results.push({ name: error.stack || error.message, passed: false });

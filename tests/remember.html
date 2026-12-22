@@ -13,7 +13,10 @@
     const results = [];
     const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
     const failSilent = new URLSearchParams(location.search).has('fail');
+    const testRelease = new URLSearchParams(location.search).has('release');
     const prompts = [];
+    const sheetAuth = [];
+    let releaseOverride;
     const applicationRow = Array(14).fill('');
     applicationRow[0] = 'Example Co';
     applicationRow[1] = 'Marketing Director';
@@ -40,7 +43,16 @@
         }
       } }
     };
-    window.fetch = url => {
+    const networkFetch = window.fetch.bind(window);
+    window.fetch = (url, options) => {
+      const requested = new URL(url, location.href);
+      if (requested.origin === location.origin) {
+        if (releaseOverride && requested.pathname.endsWith('/release.json')) {
+          return Promise.resolve(Response.json(releaseOverride));
+        }
+        return networkFetch(url, options);
+      }
+      sheetAuth.push(new Headers(options?.headers).get('Authorization'));
       const decoded = decodeURIComponent(url);
       let values = overviewRows;
       if (decoded.includes('Applications!A1:N')) values = [['Company'], applicationRow];
@@ -57,12 +69,62 @@
     };
 
     try {
+      let startingStylesheet;
+      if (testRelease) {
+        const release = await (await fetch('../site/release.json')).json();
+        startingStylesheet = document.createElement('link');
+        startingStylesheet.id = 'tracker-styles';
+        startingStylesheet.rel = 'stylesheet';
+        startingStylesheet.dataset.appVersion = release.appVersion;
+        startingStylesheet.href = '../site/' + release.stylesheet;
+        const loaded = new Promise((resolve, reject) => {
+          startingStylesheet.addEventListener('load', resolve, { once: true });
+          startingStylesheet.addEventListener('error', reject, { once: true });
+        });
+        document.head.append(startingStylesheet);
+        await loaded;
+      }
       await import('../site/src/main.mjs');
       check('a previously used browser attempts silent Google reconnect', await waitFor(() => prompts[0] === 'none'));
       if (failSilent) {
         check('failed silent reconnect returns to the normal connection form', await waitFor(() => document.querySelector('[data-connect-form]')));
         check('failed silent reconnect does not disable the remembered preference', localStorage.getItem('job-tracker.auto-reconnect') !== 'off');
         check('failed silent reconnect does not expose a token in storage', ![...Object.values(localStorage)].some(value => value.includes('memory-only-token')));
+      } else if (testRelease) {
+        check('dashboard is connected before deploy', await waitFor(() => document.querySelector('[data-refresh]')));
+        const firstUrl = startingStylesheet.href;
+        const initialReads = sheetAuth.length;
+        const applied = version => getComputedStyle(document.documentElement)
+          .getPropertyValue('--tracker-release-test').trim() === version;
+        const deploy = version => fetch('../__TEST_RELEASE__?version=' + version);
+
+        await deploy('second');
+        document.querySelector('[data-refresh]').click();
+        check('Refresh applies the new versioned stylesheet', await waitFor(() => applied('second'), 4000));
+        check('the replacement uses a new URL and removes the old link', await waitFor(() =>
+          document.getElementById('tracker-styles')?.href !== firstUrl && !startingStylesheet.isConnected));
+        check('Refresh still reads Sheets with the original token', await waitFor(() =>
+          sheetAuth.length > initialReads && sheetAuth.slice(initialReads).every(value => value === 'Bearer memory-only-token')));
+        await deploy('third');
+        window.dispatchEvent(new Event('focus'));
+        check('regaining focus applies another stylesheet in the same tab', await waitFor(() => applied('third'), 4000));
+        check('the dashboard remains connected and Google sign-in ran only once',
+          document.querySelector('[data-refresh]') && !document.querySelector('[data-connect-form]') && prompts.length === 1);
+        const { refreshStylesheet } = await import('../site/src/pwa.mjs');
+        const lastGoodLink = document.getElementById('tracker-styles');
+        releaseOverride = {
+          appVersion: lastGoodLink.dataset.appVersion,
+          stylesheet: 'assets/styles.0000000000000000.css'
+        };
+        await refreshStylesheet();
+        check('a missing stylesheet leaves the last working styles in place',
+          lastGoodLink === document.getElementById('tracker-styles') && applied('third'));
+        releaseOverride = undefined;
+        await deploy('second');
+        releaseOverride = { ...(await (await fetch('../site/release.json')).json()), appVersion: 'different-app' };
+        await refreshStylesheet();
+        check('a non-CSS release is not applied to the open session', applied('third'));
+        await deploy('initial');
       } else {
         check('silent reconnect opens the dashboard without a submit click', await waitFor(() => document.querySelector('[data-refresh]')));
         check('only non-secret preferences are persisted', Object.keys(localStorage).every(key => !/token|secret/i.test(key)) && ![...Object.values(localStorage)].some(value => value.includes('memory-only-token')));

@@ -327,7 +327,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
   .filter-bar { align-items: stretch; flex-wrap: wrap; padding: 10px; }
   .search-field { flex-basis: 100%; }
   .filter-bar label:not(.search-field) { flex: 1; }
-  .filter-bar-wide label:not(.search-field) { flex-basis: 160px; }
+  .filter-bar-wide label:not(.search-field) { flex-basis: 200px; }
   select { width: 100%; min-width: 0; }
   .filter-reset { margin-left: 0; }
   .table-frame { display: none; }

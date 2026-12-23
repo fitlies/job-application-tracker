@@ -301,10 +301,10 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 
 @media (max-width: 760px) {
   .tracker-shell { padding: 0 16px 22px; }
-  .topbar { min-height: 68px; }
+  .topbar { min-height: 68px; flex-wrap: wrap; row-gap: 2px; }
   .connection-state { display: none; }
-  .topbar-actions { gap: 0; }
-  .topbar-actions .button { min-height: 44px; padding-inline: 10px; font-size: 11px; }
+  .topbar-actions { gap: 0; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+  .topbar-actions .button { min-height: 44px; padding-inline: 10px; font-size: 11px; white-space: nowrap; }
   .workspace-heading { display: block; padding: 28px 0 22px; }
   .workspace-heading h1 { font-size: 33px; }
   .heading-note { font-size: 13px; line-height: 1.55; }

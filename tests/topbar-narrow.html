@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Job tracker narrow topbar harness</title>
+</head>
+<body>
+  <iframe id="narrow" src="topbar.html?narrow=1" style="width:320px;height:640px;border:0" title="320px viewport"></iframe>
+  <pre id="test-results" style="padding:16px">Running…</pre>
+  <script>
+    // Headless Chrome clamps --window-size at ~500px, so a 320px viewport is tested inside a 320px iframe.
+    const frame = document.getElementById('narrow');
+    const output = document.getElementById('test-results');
+    const tick = setInterval(() => {
+      try {
+        const summary = frame.contentWindow.__TEST_RESULTS__;
+        if (summary) {
+          clearInterval(tick);
+          output.textContent = JSON.stringify(summary);
+        }
+      } catch (error) { /* iframe not ready */ }
+    }, 50);
+  </script>
+</body>
+</html>

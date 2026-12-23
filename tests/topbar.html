@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job tracker topbar tests</title>
+  <link rel="stylesheet" href="../site/assets/styles.css">
+</head>
+<body>
+  <div id="app"></div>
+  <pre id="test-results" style="padding:16px">Running…</pre>
+  <script type="module">
+    import { mountDashboard } from '../site/src/ui.mjs';
+
+    const results = [];
+    const check = (name, condition) => results.push({ name, passed: Boolean(condition) });
+    const isVisible = element => Boolean(element?.getClientRects().length && getComputedStyle(element).visibility !== 'hidden');
+
+    const data = {
+      overview: [['', 'Job application tracker'], ['', 'Overview'], []],
+      applications: [{
+        company: 'Alpha Labs', role: 'Marketing Director', status: 'Applied',
+        appliedDate: '17 Dec 26', lastUpdate: '17 Dec 26', followUpDue: '24 Dec 26',
+        minSalary: 8000, maxSalary: 10000,
+        vacancy: { url: 'https://example.com/alpha', label: 'Vacancy' },
+        cvPdf: null, cvDocx: null, nextAction: 'Await response', notes: '', emailSource: null
+      }],
+      scout: []
+    };
+
+    try {
+      mountDashboard(document.getElementById('app'), data, {
+        lastUpdated: new Date('2026-12-17T12:00:00+08:00'),
+        onEnableEdit() {}, onRefresh() {}, onSignOut() {}
+      });
+
+      const actions = [...document.querySelectorAll('.topbar-actions [data-enable-edit], .topbar-actions [data-refresh], .topbar-actions [data-signout]')];
+      check('renders all three topbar actions', actions.length === 3 && actions.every(isVisible));
+      check('no horizontal overflow with topbar actions', document.documentElement.scrollWidth <= innerWidth);
+      const clipped = actions.filter(button => {
+        const rect = button.getBoundingClientRect();
+        return rect.left < -0.5 || rect.right > innerWidth + 0.5;
+      });
+      check('topbar actions stay inside the viewport', clipped.length === 0);
+      const wrapped = actions.filter(button => button.scrollWidth > button.clientWidth + 1);
+      check('topbar action labels are not clipped', wrapped.length === 0);
+      if (new URLSearchParams(location.search).has('narrow')) {
+        check('narrow scenario really runs at 320px', innerWidth <= 320);
+      }
+    } catch (error) {
+      results.push({ name: error.stack || error.message, passed: false });
+    }
+
+    const summary = {
+      passed: results.filter(result => result.passed).length,
+      failed: results.filter(result => !result.passed).length,
+      results
+    };
+    window.__TEST_RESULTS__ = summary;
+    document.getElementById('test-results').textContent = JSON.stringify(summary, null, 2);
+  </script>
+</body>
+</html>

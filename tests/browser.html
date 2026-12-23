@@ -121,6 +121,28 @@
         check('Applications: status sorts descending (Shortlisted first)', tableOrder()[0] === 'Beta Corp');
         check('Applications: sorted header exposes aria-sort', sortHeader('status').closest('th').getAttribute('aria-sort') === 'descending');
       }
+      const applicationCards = () => [...document.querySelectorAll('.record-cards .record-card')].filter(isVisible).map(card => card.dataset.row);
+      const applicationSortSelect = () => document.querySelector('[data-sort-select]');
+      const chooseApplicationSort = value => {
+        applicationSortSelect().value = value;
+        applicationSortSelect().dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      if (innerWidth <= 760) {
+        check('Applications: phone sort dropdown is visible with sheet-order default', isVisible(applicationSortSelect()) && applicationSortSelect().value === ':1');
+        check('Applications: default card order is sheet order', applicationCards()[0] === 'Alpha Labs');
+        chooseApplicationSort('role:1');
+        check('Applications: phone sort by role ascending', applicationCards()[0] === 'Beta Corp');
+        chooseApplicationSort('status:1');
+        check('Applications: phone sort by status ascending (Applied first)', applicationCards()[0] === 'Alpha Labs');
+        chooseApplicationSort('status:-1');
+        check('Applications: phone sort by status descending (Shortlisted first)', applicationCards()[0] === 'Beta Corp');
+        check('Applications: sort dropdown keeps the chosen option selected', applicationSortSelect().value === 'status:-1');
+        chooseApplicationSort(':1');
+        check('Applications: sheet order restores original card order', applicationCards()[0] === 'Alpha Labs' && applicationCards()[1] === 'Beta Corp');
+        responsiveChecks('Applications sorted');
+      } else {
+        check('Applications: sort dropdown is hidden on desktop', !isVisible(applicationSortSelect()));
+      }
 
       document.querySelector('[data-nav="scout"]').click();
       listLayoutChecks('Scout feed');
@@ -152,6 +174,26 @@
         check('Scout: source sorts ascending', scoutOrder()[0] === 'Gamma Systems');
         scoutHeader('source').click();
         check('Scout: source sorts descending', scoutOrder()[0] === 'Delta Scout');
+      }
+      const scoutCards = () => [...document.querySelectorAll('.record-cards .record-card')].filter(isVisible).map(card => card.dataset.row);
+      const scoutSortSelect = () => document.querySelector('[data-sort-select]');
+      const chooseScoutSort = value => {
+        scoutSortSelect().value = value;
+        scoutSortSelect().dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      if (innerWidth <= 760) {
+        check('Scout: phone sort dropdown defaults to fit high to low', isVisible(scoutSortSelect()) && scoutSortSelect().value === 'fit:-1');
+        check('Scout: default card order is fit descending', scoutCards()[0] === 'Gamma Systems');
+        chooseScoutSort('source:1');
+        check('Scout: phone sort by source ascending', scoutCards()[0] === 'Gamma Systems');
+        chooseScoutSort('source:-1');
+        check('Scout: phone sort by source descending', scoutCards()[0] === 'Delta Scout');
+        chooseScoutSort('deadline:1');
+        check('Scout: phone sort by deadline keeps blanks last', scoutCards()[0] === 'Gamma Systems');
+        chooseScoutSort('fit:-1');
+        responsiveChecks('Scout sorted');
+      } else {
+        check('Scout: sort dropdown is hidden on desktop', !isVisible(scoutSortSelect()));
       }
 
       visibleElement('[data-scout-detail="Gamma Systems"]').click();

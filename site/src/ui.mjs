@@ -4,24 +4,24 @@ const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected'
 const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
 
 const APPLICATION_COLUMNS = [
-  { key: 'role', label: 'Role / company', value: record => String(record.role || record.company || '').toLowerCase() },
-  { key: 'status', label: 'Status', value: record => { const index = STATUS_ORDER.indexOf(record.status); return index === -1 ? STATUS_ORDER.length : index; } },
-  { key: 'followup', label: 'Follow-up', value: record => parseFollowUpDate(record.followUpDue) },
-  { key: 'salary', label: 'Salary', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
-  { key: 'nextAction', label: 'Next action', value: record => String(record.nextAction || '').toLowerCase() },
-  { key: 'cv', label: 'Tailored CV', value: record => (record.cvPdf ? 1 : 0) + (record.cvDocx ? 1 : 0) },
-  { key: 'vacancy', label: 'Vacancy', value: record => (record.vacancy ? 1 : 0) }
+  { key: 'role', label: 'Role / company', asc: 'Role / company A–Z', desc: 'Role / company Z–A', value: record => String(record.role || record.company || '').toLowerCase() },
+  { key: 'status', label: 'Status', asc: 'Status · pipeline order', desc: 'Status · reverse pipeline order', value: record => { const index = STATUS_ORDER.indexOf(record.status); return index === -1 ? STATUS_ORDER.length : index; } },
+  { key: 'followup', label: 'Follow-up', asc: 'Follow-up · soonest first', desc: 'Follow-up · latest first', value: record => parseFollowUpDate(record.followUpDue) },
+  { key: 'salary', label: 'Salary', asc: 'Salary · low to high', desc: 'Salary · high to low', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
+  { key: 'nextAction', label: 'Next action', asc: 'Next action A–Z', desc: 'Next action Z–A', value: record => String(record.nextAction || '').toLowerCase() },
+  { key: 'cv', label: 'Tailored CV', asc: 'Tailored CV · none first', desc: 'Tailored CV · most first', value: record => (record.cvPdf ? 1 : 0) + (record.cvDocx ? 1 : 0) },
+  { key: 'vacancy', label: 'Vacancy', asc: 'Vacancy · no link first', desc: 'Vacancy · link first', value: record => (record.vacancy ? 1 : 0) }
 ];
 
 const SCOUT_COLUMNS = [
-  { key: 'role', label: 'Role / company', value: record => String(record.role || record.company || '').toLowerCase() },
-  { key: 'fit', label: 'Fit', value: record => Number(record.fitScore) || 0 },
-  { key: 'triage', label: 'Triage', value: record => String(record.triage || '').toLowerCase() },
-  { key: 'linkState', label: 'Link state', value: record => String(record.linkState || '').toLowerCase() },
-  { key: 'deadline', label: 'Deadline', value: record => parseFollowUpDate(record.deadline) },
-  { key: 'salary', label: 'Salary', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
-  { key: 'source', label: 'Source', value: record => String(record.source || '').toLowerCase() },
-  { key: 'vacancy', label: 'Vacancy', value: record => (record.vacancy ? 1 : 0) }
+  { key: 'role', label: 'Role / company', asc: 'Role / company A–Z', desc: 'Role / company Z–A', value: record => String(record.role || record.company || '').toLowerCase() },
+  { key: 'fit', label: 'Fit', asc: 'Fit · low to high', desc: 'Fit · high to low', value: record => Number(record.fitScore) || 0 },
+  { key: 'triage', label: 'Triage', asc: 'Triage A–Z', desc: 'Triage Z–A', value: record => String(record.triage || '').toLowerCase() },
+  { key: 'linkState', label: 'Link state', asc: 'Link state A–Z', desc: 'Link state Z–A', value: record => String(record.linkState || '').toLowerCase() },
+  { key: 'deadline', label: 'Deadline', asc: 'Deadline · soonest first', desc: 'Deadline · latest first', value: record => parseFollowUpDate(record.deadline) },
+  { key: 'salary', label: 'Salary', asc: 'Salary · low to high', desc: 'Salary · high to low', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
+  { key: 'source', label: 'Source', asc: 'Source A–Z', desc: 'Source Z–A', value: record => String(record.source || '').toLowerCase() },
+  { key: 'vacancy', label: 'Vacancy', asc: 'Vacancy · no link first', desc: 'Vacancy · link first', value: record => (record.vacancy ? 1 : 0) }
 ];
 
 function compareRecords(a, b, column, dir) {
@@ -112,6 +112,23 @@ function cvActions(record) {
 
 function uniqueValues(records, key) {
   return [...new Set(records.map(record => record[key]).filter(Boolean))].sort();
+}
+
+function sortValue(sort) {
+  return `${sort.key}:${sort.dir}`;
+}
+
+function sortSelect(columns, sort, includeDefault) {
+  const value = sortValue(sort);
+  const options = [];
+  if (includeDefault) options.push(`<option value=":1"${sort.key === '' ? ' selected' : ''}>Sheet order</option>`);
+  columns.forEach(column => {
+    [1, -1].forEach(dir => {
+      const optionValue = `${column.key}:${dir}`;
+      options.push(`<option value="${optionValue}"${value === optionValue ? ' selected' : ''}>${escapeHtml(dir === 1 ? column.asc : column.desc)}</option>`);
+    });
+  });
+  return `<label class="sort-field"><span>Sort</span><select data-sort-select>${options.join('')}</select></label>`;
 }
 
 function optionTags(values, selected, allLabel) {
@@ -349,6 +366,7 @@ export function mountDashboard(root, data, options = {}) {
       <div class="filter-bar">
         <label class="search-field"><span class="sr-only">Search applications</span><input type="search" placeholder="Search company, role, action…" value="${escapeHtml(state.applicationSearch)}" data-search></label>
         <label><span>Status</span><select data-status-filter>${optionTags(uniqueValues(data.applications, 'status'), state.applicationStatus, 'All statuses')}</select></label>
+        ${sortSelect(APPLICATION_COLUMNS, state.applicationSort, true)}
         <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
       </div>
       <div id="application-results"></div>`;
@@ -362,6 +380,7 @@ export function mountDashboard(root, data, options = {}) {
         <label class="search-field"><span class="sr-only">Search Scout feed</span><input type="search" placeholder="Search company, role, source…" value="${escapeHtml(state.scoutSearch)}" data-search></label>
         <label><span>Triage</span><select data-triage-filter>${optionTags(uniqueValues(data.scout, 'triage'), state.scoutTriage, 'All triage states')}</select></label>
         <label><span>Source</span><select data-source-filter>${optionTags(uniqueValues(data.scout, 'source'), state.scoutSource, 'All sources')}</select></label>
+        ${sortSelect(SCOUT_COLUMNS, state.scoutSort, false)}
         <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
       </div>
       <div id="scout-results"></div>`;
@@ -480,6 +499,8 @@ export function mountDashboard(root, data, options = {}) {
       const sort = state.view === 'applications' ? state.applicationSort : state.scoutSort;
       if (sort.key === key) sort.dir = -sort.dir;
       else { sort.key = key; sort.dir = 1; }
+      const select = root.querySelector('[data-sort-select]');
+      if (select) select.value = sortValue(sort);
       if (state.view === 'applications') updateApplicationResults();
       else updateScoutResults();
       return;
@@ -543,6 +564,14 @@ export function mountDashboard(root, data, options = {}) {
     if (event.target.matches('[data-status-filter]')) { state.applicationStatus = event.target.value; updateApplicationResults(); }
     if (event.target.matches('[data-triage-filter]')) { state.scoutTriage = event.target.value; updateScoutResults(); }
     if (event.target.matches('[data-source-filter]')) { state.scoutSource = event.target.value; updateScoutResults(); }
+    if (event.target.matches('[data-sort-select]')) {
+      const [key, dir] = event.target.value.split(':');
+      const sort = state.view === 'applications' ? state.applicationSort : state.scoutSort;
+      sort.key = key;
+      sort.dir = Number(dir) === -1 ? -1 : 1;
+      if (state.view === 'applications') updateApplicationResults();
+      else updateScoutResults();
+    }
   }, { signal: events.signal });
 
   dialog.addEventListener('click', event => {

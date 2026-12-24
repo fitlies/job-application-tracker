@@ -5,7 +5,7 @@ const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD
 
 const APPLICATION_COLUMNS = [
   { key: 'role', label: 'Role / company', asc: 'Role / company A–Z', desc: 'Role / company Z–A', value: record => String(record.role || record.company || '').toLowerCase() },
-  { key: 'status', label: 'Status', asc: 'Status · pipeline order', desc: 'Status · reverse pipeline order', value: record => { const index = STATUS_ORDER.indexOf(record.status); return index === -1 ? STATUS_ORDER.length : index; } },
+  { key: 'status', label: 'Status', asc: 'Status · pipeline order', desc: 'Status · reverse pipeline order', value: record => { if (!record.status) return ''; const index = STATUS_ORDER.indexOf(record.status); return index === -1 ? STATUS_ORDER.length : index; } },
   { key: 'followup', label: 'Follow-up', asc: 'Follow-up · soonest first', desc: 'Follow-up · latest first', value: record => parseFollowUpDate(record.followUpDue) },
   { key: 'salary', label: 'Salary', asc: 'Salary · low to high', desc: 'Salary · high to low', value: record => record.minSalary === '' ? (record.maxSalary === '' ? '' : record.maxSalary) : record.minSalary },
   { key: 'nextAction', label: 'Next action', asc: 'Next action A–Z', desc: 'Next action Z–A', value: record => String(record.nextAction || '').toLowerCase() },
@@ -118,7 +118,7 @@ function sortValue(sort) {
   return `${sort.key}:${sort.dir}`;
 }
 
-function sortSelect(columns, sort, includeDefault) {
+function sortSelect(columns, sort, includeDefault, label) {
   const value = sortValue(sort);
   const options = [];
   if (includeDefault) options.push(`<option value=":1"${sort.key === '' ? ' selected' : ''}>Sheet order</option>`);
@@ -128,7 +128,7 @@ function sortSelect(columns, sort, includeDefault) {
       options.push(`<option value="${optionValue}"${value === optionValue ? ' selected' : ''}>${escapeHtml(dir === 1 ? column.asc : column.desc)}</option>`);
     });
   });
-  return `<label class="sort-field"><span>Sort</span><select data-sort-select>${options.join('')}</select></label>`;
+  return `<label class="sort-field"><span aria-hidden="true">Sort</span><select data-sort-select aria-label="${escapeHtml(label)}">${options.join('')}</select></label>`;
 }
 
 function optionTags(values, selected, allLabel) {
@@ -366,7 +366,7 @@ export function mountDashboard(root, data, options = {}) {
       <div class="filter-bar">
         <label class="search-field"><span class="sr-only">Search applications</span><input type="search" placeholder="Search company, role, action…" value="${escapeHtml(state.applicationSearch)}" data-search></label>
         <label><span>Status</span><select data-status-filter>${optionTags(uniqueValues(data.applications, 'status'), state.applicationStatus, 'All statuses')}</select></label>
-        ${sortSelect(APPLICATION_COLUMNS, state.applicationSort, true)}
+        ${sortSelect(APPLICATION_COLUMNS, state.applicationSort, true, 'Sort applications')}
         <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
       </div>
       <div id="application-results"></div>`;
@@ -380,7 +380,7 @@ export function mountDashboard(root, data, options = {}) {
         <label class="search-field"><span class="sr-only">Search Scout feed</span><input type="search" placeholder="Search company, role, source…" value="${escapeHtml(state.scoutSearch)}" data-search></label>
         <label><span>Triage</span><select data-triage-filter>${optionTags(uniqueValues(data.scout, 'triage'), state.scoutTriage, 'All triage states')}</select></label>
         <label><span>Source</span><select data-source-filter>${optionTags(uniqueValues(data.scout, 'source'), state.scoutSource, 'All sources')}</select></label>
-        ${sortSelect(SCOUT_COLUMNS, state.scoutSort, false)}
+        ${sortSelect(SCOUT_COLUMNS, state.scoutSort, false, 'Sort Scout openings')}
         <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
       </div>
       <div id="scout-results"></div>`;

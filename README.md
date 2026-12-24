@@ -6,10 +6,10 @@ A private, responsive front-end for the live Google Sheet with Overview, Applica
 
 - Google OAuth sign-in starts with only `spreadsheets.readonly`; **Enable editing** separately requests `spreadsheets` for the current session.
 - Remembered browsers store only the public client ID and reconnect preference. Silent Google reconnect and token renewal leave access tokens in memory only.
-- Live counts, application search/status filters and Scout search/triage/source filters.
+- Live counts, application search/status filters, Scout search/triage/source filters, plus sortable desktop columns and a matching sort dropdown on the phone card views.
 - Vacancy, PDF, Word and email-evidence hyperlinks from `HYPERLINK(...)` formulas or raw HTTP(S) URLs.
 - Blank CV columns shown as **Not yet tailored**.
-- Desktop tables, phone cards, accessible detail dialogs and 44px phone touch targets.
+- Desktop tables with sortable columns, phone cards with a sort dropdown, accessible detail dialogs and 44px phone touch targets.
 - Quick Actions update application status/follow-up dates and promote eligible Scout openings, with duplicate guards and post-write read-back verification.
 - **Follow-up Radar** groups applications into Overdue, Due today, Upcoming and No date using Singapore calendar days. Done clears the date; Snooze sets it seven Singapore days ahead; both reuse verified Quick Actions. Overview shows the overdue/due-today count and prioritises dated follow-ups.
 
@@ -63,7 +63,7 @@ node --test tests/*.test.mjs
 node tests/browser-runner.mjs
 ```
 
-The browser runner uses installed Chrome/Chromium and covers desktop, 390px phone layouts, Quick Action dialogs and production write/read-back paths, remembered reconnects, token renewal, automatic-refresh triggers, and a real-time service-worker/offline-shell suite. Set `CHROME_BIN` if Chrome is not in the standard location.
+The browser runner uses installed Chrome/Chromium and covers desktop, phone layouts (headless Chrome clamps narrow windows at 500px, so the 320px narrow-phone layout runs inside an iframe), phone card sorting, Quick Action dialogs and production write/read-back paths, remembered reconnects, token renewal, automatic-refresh triggers, and a real-time service-worker/offline-shell suite. Set `CHROME_BIN` if Chrome is not in the standard location.
 
 ## GitHub Pages
 

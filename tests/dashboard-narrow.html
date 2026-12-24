@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Job tracker narrow dashboard harness</title>
+</head>
+<body>
+  <iframe id="narrow" src="browser.html" style="width:320px;height:640px;border:0" title="320px viewport"></iframe>
+  <pre id="test-results" style="padding:16px">Running…</pre>
+  <script>
+    // Headless Chrome clamps --window-size at ~500px, so a 320px viewport is tested inside a 320px iframe.
+    const frame = document.getElementById('narrow');
+    const output = document.getElementById('test-results');
+    const tick = setInterval(() => {
+      try {
+        const summary = frame.contentWindow.__TEST_RESULTS__;
+        if (summary) {
+          clearInterval(tick);
+          const narrowCheck = summary.results.some(result => result.name.includes('fills the row on narrow phones'));
+          output.textContent = JSON.stringify(narrowCheck ? summary : {
+            passed: summary.passed,
+            failed: summary.failed + 1,
+            results: [...summary.results, { name: 'narrow harness ran at innerWidth<=420', passed: false }]
+          });
+        }
+      } catch (error) { /* iframe not ready */ }
+    }, 50);
+  </script>
+</body>
+</html>

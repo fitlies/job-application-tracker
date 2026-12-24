@@ -230,6 +230,7 @@ try {
   const scenarios = [
     { label: 'Desktop dashboard', file: 'browser.html', width: 1440, height: 1000 },
     { label: 'Phone dashboard', file: 'browser.html', width: 390, height: 844 },
+    { label: 'Narrow phone dashboard', file: 'dashboard-narrow.html', width: 600, height: 800 },
     { label: 'Follow-up Radar', file: 'followups.html', width: 1440, height: 1000 },
     { label: 'Phone Follow-up Radar', file: 'followups.html', width: 390, height: 844 },
     { label: 'Topbar actions', file: 'topbar.html', width: 1440, height: 1000 },

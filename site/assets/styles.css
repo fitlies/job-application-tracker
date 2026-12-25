@@ -299,6 +299,14 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
   .filter-bar-wide .search-field { flex-basis: 100%; }
 }
 
+@media (max-width: 960px) {
+  .table-frame { display: none; }
+  .record-cards { display: grid; gap: 12px; }
+  .record-card .role-button { min-height: 44px; }
+  .record-card .doc-link, .record-card .doc-not-ready { min-height: 44px; font-size: 11px; }
+  .record-card .doc-link { padding-inline: 12px; }
+}
+
 @media (max-width: 760px) {
   .tracker-shell { padding: 0 16px 22px; }
   .topbar { min-height: 68px; flex-wrap: wrap; row-gap: 2px; }
@@ -335,11 +343,6 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
   .filter-bar .sort-field { display: grid; }
   select { width: 100%; min-width: 0; }
   .filter-reset { margin-left: 0; }
-  .table-frame { display: none; }
-  .record-cards { display: grid; gap: 12px; }
-  .record-card .role-button { min-height: 44px; }
-  .record-card .doc-link, .record-card .doc-not-ready { min-height: 44px; font-size: 11px; }
-  .record-card .doc-link { padding-inline: 12px; }
   .followup-heading { display: block; }
   .followup-heading > .result-count { margin-top: 10px; }
   .followup-group > .section-heading { padding: 15px 16px; }

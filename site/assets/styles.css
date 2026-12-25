@@ -7,8 +7,8 @@
   --surface: #ffffff;
   --surface-subtle: #eef1eb;
   --ink: #17221e;
-  --muted: #65716b;
-  --faint: #87918b;
+  --muted: #57625c;
+  --faint: #57625c;
   --border: #dce2db;
   --border-strong: #c8d0c8;
   --accent: #086a54;
@@ -128,6 +128,8 @@ button:disabled { cursor: wait; opacity: .6; }
 .action-item strong { font-size: 13px; line-height: 1.35; }
 .action-item small { color: var(--muted); font-size: 11px; margin-top: 3px; }
 .action-date { color: var(--accent); font-size: 11px; font-weight: 750; }
+.overdue-tag { display: block; color: var(--danger); font-size: 10px; font-style: normal; font-weight: 750; text-transform: uppercase; }
+.action-date:has(.overdue-tag) { color: var(--danger); }
 .quiet-empty { padding: 20px 0; color: var(--muted); font-size: 13px; }
 .scout-queue { margin-top: 18px; }
 .queue-list { margin: 16px -12px -10px; }
@@ -152,7 +154,7 @@ button:disabled { cursor: wait; opacity: .6; }
 .search-field { flex: 1; min-width: 180px; }
 input, select { min-height: 44px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--surface); color: var(--ink); }
 input { width: 100%; padding: 0 14px; font-size: 13px; }
-input::placeholder { color: #89938d; }
+input::placeholder { color: var(--muted); }
 select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .filter-reset { margin-left: auto; }
 .filter-bar .sort-field { display: none; }
@@ -230,7 +232,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 .followup-schedule strong { margin-top: 5px; font-size: 12px; white-space: nowrap; }
 .followup-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .followup-actions .button { padding-inline: 12px; font-size: 11px; }
-[data-followup-group="overdue"] > .section-heading h2 { color: var(--danger); }
+[data-followup-group="overdue"] > .section-heading h2, [data-followup-group="overdue"] .followup-schedule span { color: var(--danger); }
 [data-followup-group="today"] > .section-heading h2 { color: var(--warning); }
 
 .record-dialog { width: min(620px, calc(100% - 32px)); max-height: min(760px, calc(100dvh - 40px)); padding: 0; border: 1px solid var(--border); border-radius: 15px; color: var(--ink); background: var(--surface); box-shadow: var(--shadow); overflow: auto; }
@@ -368,7 +370,7 @@ select { min-width: 160px; padding: 0 36px 0 12px; font-size: 12px; }
 @media (max-width: 390px) {
   .brand-lockup div > span { display: none; }
   .view-nav button { font-size: 11px; }
-  .view-nav button span { display: none; }
+  .view-nav button span { min-width: 18px; padding: 0 3px; }
   .stats-strip small { display: none; }
   .stats-strip > div { min-height: 96px; }
 }

@@ -96,8 +96,11 @@ function applicationEditor(record, index) {
 }
 
 function scoutPromoter(record, index) {
-  const eligible = record.masterStatus === 'Not tracked' && record.linkState === 'Verified Live ✓' && record.scoutDecision !== 'passed';
-  if (!eligible) return '<p class="quiet-empty">This opening is not eligible for promotion.</p>';
+  const reasons = [];
+  if (record.masterStatus !== 'Not tracked') reasons.push(`already ${record.masterStatus}`);
+  if (record.linkState !== 'Verified Live ✓') reasons.push(`link is ${record.linkState || 'unverified'}`);
+  if (record.scoutDecision === 'passed') reasons.push('Scout decision is passed');
+  if (reasons.length) return `<p class="quiet-empty">Not eligible for promotion (${escapeHtml(reasons.join('; '))}).</p>`;
   return `<form class="quick-action-form" data-promote-scout data-index="${index}"><div><h3>Quick action</h3><p>Add one Shortlisted row to Applications. Existing Scout formulas remain untouched.</p></div><button class="button button-primary" type="submit">Promote and verify</button><p class="action-feedback" role="status" aria-live="polite"></p></form>`;
 }
 
@@ -142,8 +145,8 @@ function emptyState(title, detail) {
 }
 
 function detailRows(rows) {
-  return `<dl class="detail-list">${rows.filter(([, value]) => value !== '' && value != null).map(([label, value, late]) =>
-    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}${late ? ' <em class="overdue-tag">Overdue</em>' : ''}</dd></div>`
+  return `<dl class="detail-list">${rows.filter(([, value]) => value !== '' && value != null).map(([label, value]) =>
+    `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`
   ).join('')}</dl>`;
 }
 
@@ -261,16 +264,11 @@ export function mountDashboard(root, data, options = {}) {
     return results;
   }
 
-  function dueDate(value, fallback = '') {
-    const late = followUpGroup(value, todayKey()) === 'overdue';
-    return `${escapeHtml(value || fallback)}${late ? ' <em class="overdue-tag">Overdue</em>' : ''}`;
-  }
-
   function applicationRow({ record, index }) {
     return `<tr data-row="${escapeHtml(record.company)}">
       <td class="role-cell"><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><span>${escapeHtml(record.company)}</span></td>
       <td>${statusPill(record.status)}</td>
-      <td><span class="cell-primary">${dueDate(record.followUpDue, 'Not scheduled')}</span><span class="cell-secondary">${record.appliedDate ? `Applied ${escapeHtml(record.appliedDate)}` : 'Applied date unknown'}</span></td>
+      <td><span class="cell-primary">${escapeHtml(record.followUpDue || 'Not scheduled')}</span><span class="cell-secondary">${record.appliedDate ? `Applied ${escapeHtml(record.appliedDate)}` : 'Applied date unknown'}</span></td>
       <td class="salary-cell">${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</td>
       <td>${escapeHtml(record.nextAction || '—')}</td>
       <td>${cvActions(record)}</td>
@@ -282,7 +280,7 @@ export function mountDashboard(root, data, options = {}) {
     const vacancyLink = safeLink(record.vacancy, 'Open vacancy', 'button button-primary');
     return `<article class="record-card" data-row="${escapeHtml(record.company)}">
       <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div>${statusPill(record.status)}</div>
-      <div class="card-facts"><div><span>Follow-up</span><strong>${dueDate(record.followUpDue, 'Not scheduled')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
+      <div class="card-facts"><div><span>Follow-up</span><strong>${escapeHtml(record.followUpDue || 'Not scheduled')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
       <p class="next-action"><span>Next action</span>${escapeHtml(record.nextAction || 'No action recorded')}</p>
       ${cvActions(record)}
       ${vacancyLink ? `<div class="card-actions">${vacancyLink}</div>` : ''}
@@ -356,7 +354,7 @@ export function mountDashboard(root, data, options = {}) {
           <div class="pipeline-list">${STATUS_ORDER.map(status => `<div class="pipeline-row"><span>${status}</span><span class="pipeline-track"><span style="width:${(counts[status] || 0) / maxStatus * 100}%"></span></span><strong>${counts[status] || 0}</strong></div>`).join('')}</div>
         </section>
         <section class="panel"><div class="section-heading"><div><p class="eyebrow">NEXT UP</p><h2>Follow-ups scheduled</h2></div></div>
-          <div class="action-list">${followUps.length ? followUps.map(({ record, index }) => `<button type="button" class="action-item" data-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="action-date">${dueDate(record.followUpDue)}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)} · ${escapeHtml(record.nextAction || 'Review')}</small></span><span aria-hidden="true">→</span></button>`).join('') : '<p class="quiet-empty">No follow-up dates recorded.</p>'}</div>
+          <div class="action-list">${followUps.length ? followUps.map(({ record, index }) => `<button type="button" class="action-item" data-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="action-date">${escapeHtml(record.followUpDue)}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)} · ${escapeHtml(record.nextAction || 'Review')}</small></span><span aria-hidden="true">→</span></button>`).join('') : '<p class="quiet-empty">No follow-up dates recorded.</p>'}</div>
         </section>
       </div>
       <section class="panel scout-queue"><div class="section-heading"><div><p class="eyebrow">SCOUT QUEUE</p><h2>Highest-fit openings to review</h2></div><button class="text-button" type="button" data-open-view="scout">Open Scout feed</button></div>
@@ -440,7 +438,7 @@ export function mountDashboard(root, data, options = {}) {
       <section><h3>Tailored documents</h3>${cvActions(record)}</section>
       ${detailRows([
         ['Applied date', record.appliedDate || 'Not confirmed'], ['Last update', record.lastUpdate || '—'],
-        ['Follow-up due', record.followUpDue || 'Not scheduled', followUpGroup(record.followUpDue, todayKey()) === 'overdue'], ['Salary', formatSalary(record.minSalary, record.maxSalary, true)],
+        ['Follow-up due', record.followUpDue || 'Not scheduled'], ['Salary', formatSalary(record.minSalary, record.maxSalary, true)],
         ['Next action', record.nextAction || '—'], ['Notes / evidence', record.notes || '—']
       ])}
       ${options.canEdit ? applicationEditor(record, index) : ''}`;
@@ -476,6 +474,7 @@ export function mountDashboard(root, data, options = {}) {
       feedback.textContent = 'Reopen the current follow-up view and enable editing before retrying.';
       return;
     }
+    const previousDue = record.followUpDue || '';
     radarWritePending = true;
     setRadarWriteControlsDisabled(true);
     feedback.textContent = action === 'done' ? 'Completing follow-up and verifying…' : 'Snoozing follow-up and verifying…';
@@ -484,9 +483,31 @@ export function mountDashboard(root, data, options = {}) {
         status: record.status,
         followUpDue: action === 'done' ? '' : snoozeDateKey(clock())
       });
-      feedback.textContent = action === 'done'
-        ? 'Follow-up marked done and verified in Google Sheets.'
-        : 'Snoozed by 1 week and verified in Google Sheets.';
+      if (action === 'done' && previousDue) {
+        feedback.innerHTML = 'Follow-up marked done and verified in Google Sheets. <button type="button" class="button button-subtle" data-followup-undo>Undo</button>';
+        const undoBtn = feedback.querySelector('[data-followup-undo]');
+        if (undoBtn) {
+          undoBtn.addEventListener('click', async () => {
+            if (radarWritePending) return;
+            radarWritePending = true;
+            setRadarWriteControlsDisabled(true);
+            feedback.textContent = 'Restoring follow-up date and verifying…';
+            try {
+              await options.onUpdateApplication(record, { status: record.status, followUpDue: previousDue });
+              feedback.textContent = `Restored follow-up date (${previousDue}) and verified in Google Sheets.`;
+            } catch (err) {
+              feedback.textContent = err.message;
+            } finally {
+              radarWritePending = false;
+              setRadarWriteControlsDisabled(false);
+            }
+          });
+        }
+      } else {
+        feedback.textContent = action === 'done'
+          ? 'Follow-up marked done and verified in Google Sheets.'
+          : 'Snoozed by 1 week and verified in Google Sheets.';
+      }
     } catch (error) {
       feedback.textContent = error.message;
     } finally {

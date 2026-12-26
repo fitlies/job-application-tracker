@@ -70,7 +70,7 @@ test('normalizeScout keeps calculated triage values and extracts vacancy links',
     vacancy: { url: 'https://example.com/scout', label: 'Vacancy' },
     source: 'Example Jobs', scoutId: 'example-123', masterCompanyKey: 'Example Co',
     masterRoleKey: 'Head of Growth', matchBasis: 'Exact key only',
-    scoutStage: ''
+    scoutStage: '', lastVerifiedAt: '', verificationResult: ''
   }]);
 });
 
@@ -96,7 +96,7 @@ test('loadSheetData fetches all three tabs with the OAuth token', async () => {
     const decoded = decodeURIComponent(url);
     let values = overviewRows;
     if (decoded.includes('Applications!A1:N')) values = applicationRows;
-    if (decoded.includes('Scout feed') && decoded.includes('A1:R')) values = scoutRows;
+    if (decoded.includes('Scout feed') && decoded.includes('A1:T')) values = scoutRows;
     return { ok: true, json: async () => ({ values }) };
   };
 

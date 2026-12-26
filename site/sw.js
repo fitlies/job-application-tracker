@@ -1,4 +1,4 @@
-const CACHE_NAME = 'job-tracker-shell-v1';
+const CACHE_NAME = 'job-tracker-shell-v2';
 const SHELL_STYLESHEET = './assets/styles.css';
 const SHELL_FILES = [
   './index.html',
@@ -14,7 +14,8 @@ const SHELL_FILES = [
   './src/auth.mjs',
   './src/data.mjs',
   './src/dates.mjs',
-  './src/ui.mjs'
+  './src/ui.mjs',
+  './src/verification.mjs'
 ];
 const SHELL_URLS = [...new Set([...SHELL_FILES, SHELL_STYLESHEET])]
   .map(file => new URL(file, self.registration.scope).href);

@@ -67,7 +67,7 @@
       scout: [{
         company: 'Gamma Systems', role: 'Regional Marketing Lead', masterStatus: 'Not tracked',
         triage: 'Review vacancy', fitScore: 96, scoutDecision: 'pending',
-        linkState: 'Verified Live ✓', savedDate: '15 Dec 26', deadline: '28 Dec 26',
+        linkState: 'Verified Live ✓', lastVerifiedAt: new Date().toISOString(), verificationResult: 'Confirmed', savedDate: '15 Dec 26', deadline: '28 Dec 26',
         minSalary: 10000, maxSalary: 14000,
         vacancy: { url: 'https://example.com/gamma', label: 'Vacancy' },
         source: 'Example Jobs', scoutId: 'gamma-1', matchBasis: 'Exact key only', scoutStage: ''
@@ -164,6 +164,8 @@
       document.querySelector('[data-nav="scout"]').click();
       listLayoutChecks('Scout feed');
       check('renders Scout feed', visibleRow('Gamma Systems') && document.body.textContent.includes('96'));
+      check('Scout shows verification and the last successful check', document.body.textContent.includes('Verified live') && document.body.textContent.includes('Last verified:') && document.body.textContent.includes('SGT'));
+      check('Scout flags unchecked listings', document.body.textContent.includes('Unconfirmed'));
       const scoutSearch = document.querySelector('[data-search]');
       scoutSearch.value = 'Gamma';
       scoutSearch.dispatchEvent(new Event('input', { bubbles: true }));

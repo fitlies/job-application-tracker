@@ -71,7 +71,9 @@ export function normalizeScout(formatted, formulas) {
       masterCompanyKey: row[14] || '',
       masterRoleKey: row[15] || '',
       matchBasis: row[16] || '',
-      scoutStage: row[17] || ''
+      scoutStage: row[17] || '',
+      lastVerifiedAt: row[18] || '',
+      verificationResult: row[19] || ''
     };
   });
 }
@@ -93,8 +95,8 @@ export async function loadSheetData({ spreadsheetId, accessToken, fetchImpl = fe
     fetchValues({ ...shared, range: 'Overview!A1:E30', renderOption: 'FORMATTED_VALUE' }),
     fetchValues({ ...shared, range: 'Applications!A1:N', renderOption: 'FORMATTED_VALUE' }),
     fetchValues({ ...shared, range: 'Applications!A1:N', renderOption: 'FORMULA' }),
-    fetchValues({ ...shared, range: "'Scout feed'!A1:R", renderOption: 'FORMATTED_VALUE' }),
-    fetchValues({ ...shared, range: "'Scout feed'!A1:R", renderOption: 'FORMULA' })
+    fetchValues({ ...shared, range: "'Scout feed'!A1:T", renderOption: 'FORMATTED_VALUE' }),
+    fetchValues({ ...shared, range: "'Scout feed'!A1:T", renderOption: 'FORMULA' })
   ]);
   return {
     overview,

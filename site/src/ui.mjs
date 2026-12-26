@@ -1,5 +1,7 @@
 import { followUpGroup, parseFollowUpDate, singaporeDateKey, snoozeDateKey, urgentFollowUpCount } from './dates.mjs';
 
+import { applicationVerification, verificationLabel, verificationTime } from './verification.mjs';
+
 const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
 const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
 
@@ -270,6 +272,7 @@ export function mountDashboard(root, data, options = {}) {
   }
 
   function applicationRow({ record, index }) {
+    const verification = applicationVerification(record, data.scout);
     return `<tr data-row="${escapeHtml(record.company)}">
       <td class="role-cell"><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><span>${escapeHtml(record.company)}</span></td>
       <td>${statusPill(record.status)}</td>
@@ -277,15 +280,17 @@ export function mountDashboard(root, data, options = {}) {
       <td class="salary-cell">${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</td>
       <td>${escapeHtml(record.nextAction || '—')}</td>
       <td>${cvActions(record)}</td>
-      <td>${record.vacancy ? safeLink(record.vacancy, 'Open', 'button button-small button-secondary') : '<span class="muted">No link</span>'}</td>
+      <td>${record.vacancy ? safeLink(record.vacancy, 'Open', 'button button-small button-secondary') : '<span class="muted">No link</span>'}<span class="cell-secondary">${escapeHtml(verificationLabel(verification))} · Last verified: ${escapeHtml(verificationTime(verification))}</span></td>
     </tr>`;
   }
 
   function applicationCard({ record, index }) {
+    const verification = applicationVerification(record, data.scout);
     const vacancyLink = safeLink(record.vacancy, 'Open vacancy', 'button button-primary');
     return `<article class="record-card" data-row="${escapeHtml(record.company)}">
       <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div>${statusPill(record.status)}</div>
       <div class="card-facts"><div><span>Follow-up</span><strong>${dueDate(record.followUpDue, 'Not scheduled')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
+      <p class="source-line">${escapeHtml(verificationLabel(verification))} · Last verified: ${escapeHtml(verificationTime(verification))}</p>
       <p class="next-action"><span>Next action</span>${escapeHtml(record.nextAction || 'No action recorded')}</p>
       ${cvActions(record)}
       ${vacancyLink ? `<div class="card-actions">${vacancyLink}</div>` : ''}
@@ -308,7 +313,7 @@ export function mountDashboard(root, data, options = {}) {
       <td class="role-cell"><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><span>${escapeHtml(record.company)}</span></td>
       <td><div class="fit-score"><strong>${record.fitScore}</strong><span class="fit-track"><span style="width:${Math.max(0, Math.min(100, record.fitScore))}%"></span></span></div></td>
       <td><span class="triage-label">${escapeHtml(record.triage)}</span></td>
-      <td><span class="cell-primary">${escapeHtml(record.linkState)}</span><span class="cell-secondary">Saved ${escapeHtml(record.savedDate || 'unknown')}</span></td>
+      <td><span class="cell-primary">${escapeHtml(verificationLabel(record))}</span><span class="cell-secondary">Last verified: ${escapeHtml(verificationTime(record))}</span></td>
       <td>${escapeHtml(record.deadline || 'No deadline')}</td>
       <td class="salary-cell">${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</td>
       <td>${escapeHtml(record.source)}</td>
@@ -320,7 +325,8 @@ export function mountDashboard(root, data, options = {}) {
     const vacancyLink = safeLink(record.vacancy, 'Open vacancy', 'button button-primary');
     return `<article class="record-card" data-row="${escapeHtml(record.company)}">
       <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div><span class="score-badge">${record.fitScore}<small>fit</small></span></div>
-      <div class="scout-card-meta"><span class="triage-label">${escapeHtml(record.triage)}</span><span>${escapeHtml(record.linkState)}</span></div>
+      <div class="scout-card-meta"><span class="triage-label">${escapeHtml(record.triage)}</span><span>${escapeHtml(verificationLabel(record))}</span></div>
+      <p class="source-line">Last verified: ${escapeHtml(verificationTime(record))}</p>
       <div class="card-facts"><div><span>Deadline</span><strong>${escapeHtml(record.deadline || 'No deadline')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
       <p class="source-line">${escapeHtml(record.source)} · Saved ${escapeHtml(record.savedDate || 'unknown')}</p>
       ${vacancyLink ? `<div class="card-actions">${vacancyLink}</div>` : ''}
@@ -437,11 +443,13 @@ export function mountDashboard(root, data, options = {}) {
   function openApplication(index) {
     const record = data.applications[index];
     if (!record) return;
+    const verification = applicationVerification(record, data.scout);
     dialogContent.innerHTML = `<div class="dialog-heading"><div><p class="eyebrow">${escapeHtml(record.company)}</p><h2 id="dialog-title">${escapeHtml(record.role)}</h2></div><button class="dialog-close" type="button" data-close-dialog aria-label="Close details">×</button></div>
       <div class="dialog-status">${statusPill(record.status)}</div>
       <div class="dialog-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}${record.emailSource ? safeLink(record.emailSource, 'Email evidence', 'button button-secondary') : ''}</div>
       <section><h3>Tailored documents</h3>${cvActions(record)}</section>
       ${detailRows([
+        ['Verification', verificationLabel(verification)], ['Last verified', verificationTime(verification)],
         ['Applied date', record.appliedDate || 'Not confirmed'], ['Last update', record.lastUpdate || '—'],
         ['Follow-up due', record.followUpDue || 'Not scheduled', followUpGroup(record.followUpDue, todayKey()) === 'overdue'], ['Salary', formatSalary(record.minSalary, record.maxSalary, true)],
         ['Next action', record.nextAction || '—'], ['Notes / evidence', record.notes || '—']
@@ -460,7 +468,7 @@ export function mountDashboard(root, data, options = {}) {
       <div class="dialog-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}</div>
       ${detailRows([
         ['Master status', record.masterStatus || 'Not tracked'], ['Scout decision', record.scoutDecision || '—'],
-        ['Link state', record.linkState || '—'], ['Saved date', record.savedDate || '—'], ['Deadline', record.deadline || 'No deadline'],
+        ['Verification', verificationLabel(record)], ['Last verified', verificationTime(record)], ['Saved date', record.savedDate || '—'], ['Deadline', record.deadline || 'No deadline'],
         ['Salary', formatSalary(record.minSalary, record.maxSalary, true)], ['Source', record.source || '—'],
         ['Match basis', record.matchBasis || '—'], ['Scout stage', record.scoutStage || '—'], ['Scout ID', record.scoutId || '—']
       ])}

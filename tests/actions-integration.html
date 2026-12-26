@@ -85,7 +85,7 @@
         }
         return response({ values: [['Company'], ...rows] });
       }
-      if (decoded.includes('Scout feed') && decoded.includes('A1:R')) return response({ values: [['Company'], scoutRow()] });
+      if (decoded.includes('Scout feed') && decoded.includes('A1:T')) return response({ values: [['Company'], scoutRow()] });
       return response({ values: [[], ['', 'Job application tracker']] });
     };
 

@@ -497,24 +497,36 @@ export function mountDashboard(root, data, options = {}) {
         followUpDue: action === 'done' ? '' : snoozeDateKey(clock())
       });
       if (action === 'done' && previousDue) {
-        feedback.innerHTML = 'Follow-up marked done and verified in Google Sheets. <button type="button" class="button button-subtle" data-followup-undo>Undo</button>';
-        const undoBtn = feedback.querySelector('[data-followup-undo]');
-        if (undoBtn) {
-          undoBtn.addEventListener('click', async () => {
-            if (radarWritePending) return;
-            radarWritePending = true;
-            setRadarWriteControlsDisabled(true);
-            feedback.textContent = 'Restoring follow-up date and verifying…';
-            try {
-              await options.onUpdateApplication(record, { status: record.status, followUpDue: previousDue });
-              feedback.textContent = `Restored follow-up date (${previousDue}) and verified in Google Sheets.`;
-            } catch (err) {
-              feedback.textContent = err.message;
-            } finally {
-              radarWritePending = false;
-              setRadarWriteControlsDisabled(false);
-            }
-          });
+        const restoreDueKey = parseFollowUpDate(previousDue);
+        if (restoreDueKey) {
+          feedback.innerHTML = '<span>Follow-up marked done and verified in Google Sheets.</span><button type="button" class="button button-secondary" data-followup-undo>Undo</button>';
+          const undoBtn = feedback.querySelector('[data-followup-undo]');
+          if (undoBtn) {
+            undoBtn.addEventListener('click', async () => {
+              if (radarWritePending) return;
+              if (!options.canEdit || !options.onUpdateApplication) {
+                feedback.textContent = 'Enable editing before undoing this follow-up.';
+                return;
+              }
+              radarWritePending = true;
+              setRadarWriteControlsDisabled(true);
+              feedback.textContent = 'Restoring follow-up date and verifying…';
+              try {
+                await options.onUpdateApplication(
+                  { ...record, followUpDue: '' },
+                  { status: record.status, followUpDue: restoreDueKey }
+                );
+                feedback.textContent = `Restored follow-up date (${previousDue}) and verified in Google Sheets.`;
+              } catch (err) {
+                feedback.textContent = err.message;
+              } finally {
+                radarWritePending = false;
+                setRadarWriteControlsDisabled(false);
+              }
+            });
+          }
+        } else {
+          feedback.textContent = 'Follow-up marked done and verified in Google Sheets.';
         }
       } else {
         feedback.textContent = action === 'done'
@@ -531,7 +543,16 @@ export function mountDashboard(root, data, options = {}) {
 
   root.addEventListener('click', event => {
     const nav = event.target.closest('[data-nav], [data-open-view]');
-    if (nav) { state.view = nav.dataset.nav || nav.dataset.openView; renderCurrentView(); return; }
+    if (nav) {
+      const nextView = nav.dataset.nav || nav.dataset.openView;
+      if (nextView !== state.view) {
+        const feedback = root.querySelector('[data-followup-feedback]');
+        if (feedback) feedback.textContent = '';
+      }
+      state.view = nextView;
+      renderCurrentView();
+      return;
+    }
     const sortHeader = event.target.closest('[data-sort]');
     if (sortHeader) {
       const key = sortHeader.dataset.sort;

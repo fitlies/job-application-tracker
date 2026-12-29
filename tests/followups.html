@@ -111,6 +111,14 @@
       check('read-only Radar hides write actions', !document.querySelector('[data-followup-action]'));
       check('read-only Radar retains Details', document.querySelector('[data-detail="Epsilon No Date"]'));
       dashboard.setEditing(true);
+      const beforeUndoCount = actions.length;
+      document.querySelector('[data-followup-action="done"][data-company="Beta Today"]').click();
+      check('Done shows an Undo button styled with button-secondary', await waitFor(() => document.querySelector('[data-followup-undo]')?.classList.contains('button-secondary')));
+      document.querySelector('[data-followup-undo]').click();
+      check('Undo passes blank expected followUpDue and ISO YYYY-MM-DD date to restore', await waitFor(() => actions[beforeUndoCount + 1]?.record.sheetRow === 3 && actions[beforeUndoCount + 1]?.record.followUpDue === '' && actions[beforeUndoCount + 1]?.updates.status === 'Shortlisted' && actions[beforeUndoCount + 1]?.updates.followUpDue === '2026-12-17' && document.querySelector('[data-followup-feedback]')?.textContent.includes('Restored follow-up date (17 Dec 26) and verified')));
+      document.querySelector('[data-nav="overview"]').click();
+      check('switching views clears follow-up feedback banner', !document.querySelector('[data-followup-feedback]')?.textContent.trim());
+      document.querySelector('[data-nav="followups"]').click();
       if (innerWidth <= 760) {
         check('phone Radar has no horizontal overflow', document.documentElement.scrollWidth <= innerWidth);
         const undersized = [...document.querySelectorAll('#current-view button')].filter(button => button.getClientRects().length).filter(button => button.getBoundingClientRect().height < 44);

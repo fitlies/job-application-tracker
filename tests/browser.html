@@ -135,6 +135,7 @@
         check('Applications: status descending keeps a blank status last', tableOrder().at(-1) === 'Omega Works');
         check('Applications: sorted header exposes aria-sort', sortHeader('status').closest('th').getAttribute('aria-sort') === 'descending');
         check('Applications: header click syncs the hidden sort dropdown', document.querySelector('[data-sort-select]').value === 'status:-1');
+        check('Applications: desktop sort headers are at least 44px tall', [...document.querySelectorAll('.table-frame .sort-header')].filter(isVisible).every(button => button.getBoundingClientRect().height >= 44));
       }
       const applicationCards = () => [...document.querySelectorAll('.record-cards .record-card')].filter(isVisible).map(card => card.dataset.row);
       const applicationSortSelect = () => document.querySelector('[data-sort-select]');
@@ -193,6 +194,7 @@
         check('Scout: source sorts ascending', scoutOrder()[0] === 'Gamma Systems');
         scoutHeader('source').click();
         check('Scout: source sorts descending', scoutOrder()[0] === 'Delta Scout');
+        check('Scout: desktop sort headers are at least 44px tall', [...document.querySelectorAll('.table-frame .sort-header')].filter(isVisible).every(button => button.getBoundingClientRect().height >= 44));
       }
       const scoutCards = () => [...document.querySelectorAll('.record-cards .record-card')].filter(isVisible).map(card => card.dataset.row);
       const scoutSortSelect = () => document.querySelector('[data-sort-select]');

@@ -35,14 +35,16 @@
       });
 
       const actions = [...document.querySelectorAll('.topbar-actions [data-enable-edit], .topbar-actions [data-refresh], .topbar-actions [data-signout]')];
+      const themeBtns = [...document.querySelectorAll('.topbar-actions .theme-btn')];
       check('renders all three topbar actions', actions.length === 3 && actions.every(isVisible));
+      check('renders theme toggle buttons', themeBtns.length === 3 && themeBtns.every(isVisible));
       check('no horizontal overflow with topbar actions', document.documentElement.scrollWidth <= innerWidth);
-      const clipped = actions.filter(button => {
+      const clipped = [...actions, ...themeBtns].filter(button => {
         const rect = button.getBoundingClientRect();
         return rect.left < -0.5 || rect.right > innerWidth + 0.5;
       });
       check('topbar actions stay inside the viewport', clipped.length === 0);
-      const wrapped = actions.filter(button => button.scrollWidth > button.clientWidth + 1);
+      const wrapped = [...actions, ...themeBtns].filter(button => button.scrollWidth > button.clientWidth + 1);
       check('topbar action labels are not clipped', wrapped.length === 0);
       if (new URLSearchParams(location.search).has('narrow')) {
         check('narrow scenario really runs at 320px', innerWidth <= 320);

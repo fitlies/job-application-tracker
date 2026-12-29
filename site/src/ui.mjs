@@ -1,5 +1,5 @@
 import { followUpGroup, parseFollowUpDate, singaporeDateKey, snoozeDateKey, urgentFollowUpCount } from './dates.mjs';
-
+import { syncThemeToggleButtons, themeToggleMarkup } from './theme.mjs';
 import { applicationVerification, verificationLabel, verificationTime } from './verification.mjs';
 
 const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
@@ -221,6 +221,7 @@ export function mountDashboard(root, data, options = {}) {
         </div>
         <div class="topbar-actions">
           <span class="connection-state"><span class="live-dot" aria-hidden="true"></span>Live Google Sheet</span>
+          ${themeToggleMarkup('dashboard-theme-toggle')}
           ${options.onEnableEdit && !options.canEdit ? '<button class="button button-quiet" type="button" data-enable-edit>Enable editing</button>' : ''}
           ${options.onRefresh ? '<button class="button button-quiet" type="button" data-refresh>Refresh</button>' : ''}
           ${options.onSignOut ? '<button class="button button-quiet" type="button" data-signout>Disconnect</button>' : ''}
@@ -250,6 +251,7 @@ export function mountDashboard(root, data, options = {}) {
   const viewRoot = root.querySelector('#current-view');
   const dialog = root.querySelector('dialog');
   const dialogContent = root.querySelector('#dialog-content');
+  syncThemeToggleButtons(root.ownerDocument || document);
   const formRecords = new WeakMap();
   const inlineRecords = new WeakMap();
   const clock = options.now || (() => new Date());

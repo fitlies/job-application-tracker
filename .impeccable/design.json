@@ -1,0 +1,671 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T01:07:00+08:00",
+  "title": "Design System: Job Application Tracker",
+  "extensions": {
+    "colorMeta": {
+      "forest-emerald": {
+        "role": "primary",
+        "displayName": "Forest Emerald",
+        "canonical": "#086a54",
+        "tonalRamp": [
+          "#03231b",
+          "#05392d",
+          "#07503f",
+          "#086a54",
+          "#1b8a70",
+          "#52c4a0",
+          "#9be0c8",
+          "#e2f0e9"
+        ]
+      },
+      "forest-emerald-deep": {
+        "role": "primary",
+        "displayName": "Forest Emerald Deep",
+        "canonical": "#055240",
+        "tonalRamp": [
+          "#021d16",
+          "#033126",
+          "#054233",
+          "#055240",
+          "#11725b",
+          "#3ca88d",
+          "#87d1bd",
+          "#d9efe8"
+        ]
+      },
+      "forest-emerald-soft": {
+        "role": "primary",
+        "displayName": "Forest Emerald Soft",
+        "canonical": "#e2f0e9",
+        "tonalRamp": [
+          "#0f2920",
+          "#193e31",
+          "#2c5a4a",
+          "#4b7b6a",
+          "#78a293",
+          "#a9cbbb",
+          "#cde3d8",
+          "#e2f0e9"
+        ]
+      },
+      "oled-mint": {
+        "role": "primary",
+        "displayName": "OLED Mint",
+        "canonical": "#52c4a0",
+        "tonalRamp": [
+          "#031912",
+          "#093326",
+          "#12533f",
+          "#1e7a5d",
+          "#32a380",
+          "#52c4a0",
+          "#8fdcc3",
+          "#d8f5eb"
+        ]
+      },
+      "oled-mint-bright": {
+        "role": "primary",
+        "displayName": "OLED Mint Bright",
+        "canonical": "#6cd4b3",
+        "tonalRamp": [
+          "#041d15",
+          "#0c382a",
+          "#175944",
+          "#288064",
+          "#44ae8d",
+          "#6cd4b3",
+          "#a2e5cf",
+          "#e0f8f0"
+        ]
+      },
+      "oled-mint-deep": {
+        "role": "primary",
+        "displayName": "OLED Mint Deep",
+        "canonical": "#031912",
+        "tonalRamp": [
+          "#031912",
+          "#08291f",
+          "#113d30",
+          "#1d5746",
+          "#317762",
+          "#529d87",
+          "#8cc4b3",
+          "#d7ebe4"
+        ]
+      },
+      "oled-mint-wash": {
+        "role": "primary",
+        "displayName": "OLED Mint Wash",
+        "canonical": "#0f2920",
+        "tonalRamp": [
+          "#06130e",
+          "#0b1e17",
+          "#0f2920",
+          "#1a4134",
+          "#2c614f",
+          "#488873",
+          "#81b5a4",
+          "#cfe6de"
+        ]
+      },
+      "sage-canvas": {
+        "role": "neutral",
+        "displayName": "Sage Canvas",
+        "canonical": "#f4f5f1",
+        "tonalRamp": [
+          "#1d201c",
+          "#373c35",
+          "#565d53",
+          "#798176",
+          "#9da49a",
+          "#c0c5bd",
+          "#dfe2dc",
+          "#f4f5f1"
+        ]
+      },
+      "paper-surface": {
+        "role": "neutral",
+        "displayName": "Paper Surface",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#1f2120",
+          "#3a3d3b",
+          "#595c5a",
+          "#7c807d",
+          "#a1a4a2",
+          "#c6c9c7",
+          "#e6e8e7",
+          "#ffffff"
+        ]
+      },
+      "sage-subtle": {
+        "role": "neutral",
+        "displayName": "Sage Subtle",
+        "canonical": "#eef1eb",
+        "tonalRamp": [
+          "#1b1e19",
+          "#343a31",
+          "#515a4d",
+          "#747f70",
+          "#98a293",
+          "#bbc3b6",
+          "#d9dfd5",
+          "#eef1eb"
+        ]
+      },
+      "sage-filter": {
+        "role": "neutral",
+        "displayName": "Sage Filter",
+        "canonical": "#e9ede7",
+        "tonalRamp": [
+          "#1a1d19",
+          "#323830",
+          "#4f574b",
+          "#717c6d",
+          "#959f90",
+          "#b8c0b3",
+          "#d5dbd2",
+          "#e9ede7"
+        ]
+      },
+      "sage-border": {
+        "role": "neutral",
+        "displayName": "Sage Border",
+        "canonical": "#dce2db",
+        "tonalRamp": [
+          "#1b1f1b",
+          "#333a33",
+          "#4f5a4f",
+          "#707c70",
+          "#939f93",
+          "#b5c0b5",
+          "#cfd6ce",
+          "#dce2db"
+        ]
+      },
+      "sage-border-strong": {
+        "role": "neutral",
+        "displayName": "Sage Border Strong",
+        "canonical": "#c8d0c8",
+        "tonalRamp": [
+          "#1a1f1a",
+          "#313a31",
+          "#4b574b",
+          "#6b786b",
+          "#8d9a8d",
+          "#b0bcb0",
+          "#c8d0c8",
+          "#e8ede8"
+        ]
+      },
+      "pine-ink": {
+        "role": "neutral",
+        "displayName": "Pine Ink",
+        "canonical": "#17221e",
+        "tonalRamp": [
+          "#0f1714",
+          "#17221e",
+          "#283933",
+          "#3e554d",
+          "#5a766d",
+          "#7f9b92",
+          "#b1c6bf",
+          "#e2ece8"
+        ]
+      },
+      "slate-sage-muted": {
+        "role": "neutral",
+        "displayName": "Slate Sage Muted",
+        "canonical": "#57625c",
+        "tonalRamp": [
+          "#171c19",
+          "#2a312d",
+          "#404944",
+          "#57625c",
+          "#74817a",
+          "#96a29c",
+          "#bfc7c3",
+          "#e6eae8"
+        ]
+      },
+      "oled-black": {
+        "role": "neutral",
+        "displayName": "OLED Black",
+        "canonical": "#000000",
+        "tonalRamp": [
+          "#000000",
+          "#0a0a0a",
+          "#141414",
+          "#1f1f1f",
+          "#2f2f2f",
+          "#525252",
+          "#8f8f8f",
+          "#d4d4d4"
+        ]
+      },
+      "oled-surface": {
+        "role": "neutral",
+        "displayName": "OLED Surface",
+        "canonical": "#0a0a0a",
+        "tonalRamp": [
+          "#000000",
+          "#0a0a0a",
+          "#141414",
+          "#242424",
+          "#3b3b3b",
+          "#606060",
+          "#999999",
+          "#dcdcdc"
+        ]
+      },
+      "oled-subtle": {
+        "role": "neutral",
+        "displayName": "OLED Subtle",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#050505",
+          "#141414",
+          "#212121",
+          "#333333",
+          "#4c4c4c",
+          "#737373",
+          "#a8a8a8",
+          "#e3e3e3"
+        ]
+      },
+      "oled-border": {
+        "role": "neutral",
+        "displayName": "OLED Border",
+        "canonical": "#1f1f1f",
+        "tonalRamp": [
+          "#0a0a0a",
+          "#1f1f1f",
+          "#2e2e2e",
+          "#444444",
+          "#616161",
+          "#858585",
+          "#b5b5b5",
+          "#e8e8e8"
+        ]
+      },
+      "oled-border-strong": {
+        "role": "neutral",
+        "displayName": "OLED Border Strong",
+        "canonical": "#2f2f2f",
+        "tonalRamp": [
+          "#0f0f0f",
+          "#2f2f2f",
+          "#404040",
+          "#595959",
+          "#787878",
+          "#9e9e9e",
+          "#c7c7c7",
+          "#ededed"
+        ]
+      },
+      "oled-ink": {
+        "role": "neutral",
+        "displayName": "OLED Ink",
+        "canonical": "#f2f2f0",
+        "tonalRamp": [
+          "#171715",
+          "#2e2e2b",
+          "#4c4c48",
+          "#6f6f6a",
+          "#94948f",
+          "#b9b9b4",
+          "#dcdcd8",
+          "#f2f2f0"
+        ]
+      },
+      "oled-muted": {
+        "role": "neutral",
+        "displayName": "OLED Muted",
+        "canonical": "#a1aba5",
+        "tonalRamp": [
+          "#181c1a",
+          "#2e3531",
+          "#48524c",
+          "#66736b",
+          "#85938a",
+          "#a1aba5",
+          "#c8cfcb",
+          "#e9ecea"
+        ]
+      },
+      "amber-signal": {
+        "role": "secondary",
+        "displayName": "Amber Signal",
+        "canonical": "#7c5106",
+        "tonalRamp": [
+          "#2b1c03",
+          "#472f05",
+          "#614006",
+          "#7c5106",
+          "#a87014",
+          "#d19b39",
+          "#ecc97d",
+          "#f7edcf"
+        ]
+      },
+      "amber-soft": {
+        "role": "secondary",
+        "displayName": "Amber Soft",
+        "canonical": "#f7edcf",
+        "tonalRamp": [
+          "#2b210c",
+          "#473715",
+          "#685122",
+          "#8d7033",
+          "#b4934f",
+          "#d5b97d",
+          "#ebd8ae",
+          "#f7edcf"
+        ]
+      },
+      "amber-dark": {
+        "role": "secondary",
+        "displayName": "Amber Dark",
+        "canonical": "#f0be67",
+        "tonalRamp": [
+          "#2b210c",
+          "#4d3812",
+          "#74541a",
+          "#9f7527",
+          "#cb9a3e",
+          "#f0be67",
+          "#f7d79d",
+          "#fdf0d6"
+        ]
+      },
+      "crimson-signal": {
+        "role": "secondary",
+        "displayName": "Crimson Signal",
+        "canonical": "#a03e3e",
+        "tonalRamp": [
+          "#2d1212",
+          "#4c1e1e",
+          "#702c2c",
+          "#a03e3e",
+          "#c25a5a",
+          "#d98282",
+          "#eab4b4",
+          "#f7e5e2"
+        ]
+      },
+      "crimson-soft": {
+        "role": "secondary",
+        "displayName": "Crimson Soft",
+        "canonical": "#f7e5e2",
+        "tonalRamp": [
+          "#2d1515",
+          "#4c2625",
+          "#703c3a",
+          "#975754",
+          "#bc7b78",
+          "#daa7a4",
+          "#eccbc8",
+          "#f7e5e2"
+        ]
+      },
+      "crimson-dark": {
+        "role": "secondary",
+        "displayName": "Crimson Dark",
+        "canonical": "#f59292",
+        "tonalRamp": [
+          "#2d1515",
+          "#512424",
+          "#7d3535",
+          "#ad4b4b",
+          "#d66b6b",
+          "#f59292",
+          "#f9bcbc",
+          "#fde2e2"
+        ]
+      },
+      "harbor-info": {
+        "role": "secondary",
+        "displayName": "Harbor Info",
+        "canonical": "#345e84",
+        "tonalRamp": [
+          "#112130",
+          "#1b364f",
+          "#274a6b",
+          "#345e84",
+          "#4f7fa9",
+          "#7aa5c9",
+          "#b0cde4",
+          "#e4edf4"
+        ]
+      },
+      "harbor-soft": {
+        "role": "secondary",
+        "displayName": "Harbor Soft",
+        "canonical": "#e4edf4",
+        "tonalRamp": [
+          "#132333",
+          "#213951",
+          "#335372",
+          "#4a7196",
+          "#6d94b7",
+          "#99b7d2",
+          "#c3d6e7",
+          "#e4edf4"
+        ]
+      },
+      "harbor-dark": {
+        "role": "secondary",
+        "displayName": "Harbor Dark",
+        "canonical": "#8ec1f0",
+        "tonalRamp": [
+          "#132333",
+          "#1e3a57",
+          "#2b557f",
+          "#3f76ad",
+          "#629ad0",
+          "#8ec1f0",
+          "#b8daf8",
+          "#e2f0fc"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Main workspace heading."
+      },
+      "connect-display": {
+        "displayName": "Connect Display",
+        "purpose": "Signed-out hero heading."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "View titles (Applications, Follow-ups, Scout feed)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Panel headings and modal titles."
+      },
+      "stat": {
+        "displayName": "Stat Numeral",
+        "purpose": "Tabular numerals in the 5-column stats strip."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Buttons, row titles, list items, and prose."
+      },
+      "table-cell": {
+        "displayName": "Table Cell",
+        "purpose": "Dense table cells and segmented theme toggle labels."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase eyebrows, headers, filter labels, and status pills."
+      }
+    },
+    "shadows": [
+      {
+        "name": "dialog-lift-light",
+        "value": "0 16px 45px rgba(23, 34, 30, .12)",
+        "purpose": "Modal record dialog in light mode only; set to none in OLED dark mode."
+      },
+      {
+        "name": "live-dot-halo",
+        "value": "0 0 0 4px var(--accent-soft)",
+        "purpose": "Subtle ring around the live Google Sheet status dot."
+      }
+    ],
+    "motion": [
+      {
+        "name": "control-transition",
+        "value": "background .16s ease, border-color .16s ease, transform .16s ease",
+        "purpose": "Buttons and hover states; transform disabled under prefers-reduced-motion."
+      },
+      {
+        "name": "toggle-transition",
+        "value": "background-color .14s ease, color .14s ease",
+        "purpose": "Theme toggle pill segment switch."
+      },
+      {
+        "name": "skip-link-slide",
+        "value": "transform .15s ease",
+        "purpose": "Keyboard skip link reveal on focus."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "tablet-stack",
+        "value": "1050px"
+      },
+      {
+        "name": "card-switch",
+        "value": "960px"
+      },
+      {
+        "name": "phone",
+        "value": "760px"
+      },
+      {
+        "name": "quick-action-stack",
+        "value": "520px"
+      },
+      {
+        "name": "sort-wrap",
+        "value": "420px"
+      },
+      {
+        "name": "compact-phone",
+        "value": "390px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Primary action button (e.g. Connect with Google).",
+      "html": "<button type=\"button\" class=\"ds-btn-primary\">Connect with Google</button>",
+      "css": ".ds-btn-primary { min-height: 44px; padding: 0 17px; border: 1px solid transparent; border-radius: 8px; background: var(--accent, #086a54); color: var(--accent-ink, #ffffff); font-size: 13px; font-weight: 700; cursor: pointer; transition: background .16s ease, transform .16s ease; } .ds-btn-primary:hover { background: var(--accent-hover, #055240); } .ds-btn-primary:active { transform: translateY(1px); } .ds-btn-primary:focus-visible { outline: 2px solid var(--focus-ring, #086a54); outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Bordered neutral action button.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\">Reset filters</button>",
+      "css": ".ds-btn-secondary { min-height: 44px; padding: 0 17px; border: 1px solid var(--border-strong, #c8d0c8); border-radius: 8px; background: var(--surface, #ffffff); color: var(--ink, #17221e); font-size: 13px; font-weight: 700; cursor: pointer; transition: background .16s ease, border-color .16s ease; } .ds-btn-secondary:hover { background: var(--surface-subtle, #eef1eb); border-color: var(--border-hover, #aebbb0); } .ds-btn-secondary:focus-visible { outline: 2px solid var(--focus-ring, #086a54); outline-offset: 2px; }"
+    },
+    {
+      "name": "Theme Toggle Pill",
+      "kind": "custom",
+      "refersTo": "theme-toggle-pill",
+      "description": "Segmented Auto | Light | Dark timezone-aware OLED theme switcher.",
+      "html": "<div class=\"ds-theme-toggle\" role=\"group\" aria-label=\"Theme mode\"><button type=\"button\" class=\"ds-theme-btn active\" aria-pressed=\"true\">Auto</button><button type=\"button\" class=\"ds-theme-btn\" aria-pressed=\"false\">Light</button><button type=\"button\" class=\"ds-theme-btn\" aria-pressed=\"false\">Dark</button></div>",
+      "css": ".ds-theme-toggle { display: inline-flex; align-items: center; gap: 2px; padding: 2px; background: var(--surface, #ffffff); border: 1px solid var(--border-strong, #c8d0c8); border-radius: 999px; } .ds-theme-btn { appearance: none; border: 0; background: transparent; color: var(--muted, #57625c); min-height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; transition: background-color .14s ease, color .14s ease; } .ds-theme-btn:hover { color: var(--ink, #17221e); } .ds-theme-btn.active { background: var(--toggle-active-bg, #e6eae4); color: var(--toggle-active-ink, #17221e); } .ds-theme-btn:focus-visible { outline: 2px solid var(--focus-ring, #086a54); outline-offset: 1px; }"
+    },
+    {
+      "name": "Status Pill",
+      "kind": "chip",
+      "refersTo": "status-pill",
+      "description": "Semantic status tag for application rows and cards.",
+      "html": "<span class=\"ds-pill ds-pill-applied\">Applied</span> <span class=\"ds-pill ds-pill-shortlisted\">Shortlisted</span> <span class=\"ds-pill ds-pill-interview\">Interview</span> <span class=\"ds-pill ds-pill-rejected\">Rejected</span>",
+      "css": ".ds-pill { display: inline-flex; align-items: center; min-height: 26px; padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 750; white-space: nowrap; } .ds-pill-applied { color: var(--info, #345e84); background: var(--info-soft, #e4edf4); } .ds-pill-shortlisted { color: var(--warning, #7c5106); background: var(--warning-soft, #f7edcf); } .ds-pill-interview { color: var(--accent, #086a54); background: var(--accent-soft, #e2f0e9); } .ds-pill-rejected { color: var(--danger, #a03e3e); background: var(--danger-soft, #f7e5e2); }"
+    },
+    {
+      "name": "Panel Card",
+      "kind": "card",
+      "refersTo": "panel-card",
+      "description": "Flat hairline-bordered container for dashboard sections.",
+      "html": "<section class=\"ds-panel\"><h2>Pipeline</h2><p>Flat tonal layering with a crisp 1px border.</p></section>",
+      "css": ".ds-panel { background: var(--surface, #ffffff); color: var(--ink, #17221e); border: 1px solid var(--border, #dce2db); border-radius: 12px; padding: 24px; } .ds-panel h2 { margin: 0 0 8px; font-size: 20px; letter-spacing: -.025em; } .ds-panel p { margin: 0; font-size: 13px; color: var(--muted, #57625c); }"
+    },
+    {
+      "name": "View Navigation Bar",
+      "kind": "nav",
+      "description": "Underline tab switcher with inline count chips.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Views\"><button type=\"button\" class=\"is-active\">Overview</button><button type=\"button\">Applications <span>6</span></button><button type=\"button\">Follow-ups <span>3</span></button></nav>",
+      "css": ".ds-nav { display: flex; gap: 28px; border-bottom: 1px solid var(--border-strong, #c8d0c8); } .ds-nav button { position: relative; min-height: 48px; padding: 0 1px; border: 0; background: transparent; color: var(--muted, #57625c); font-size: 13px; font-weight: 650; cursor: pointer; } .ds-nav button span { display: inline-grid; min-width: 22px; height: 20px; place-items: center; margin-left: 6px; padding: 0 5px; background: var(--count-bg, #e6eae4); border-radius: 5px; font-size: 11px; } .ds-nav button.is-active { color: var(--ink, #17221e); } .ds-nav button.is-active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--accent, #086a54); } .ds-nav button.is-active span { background: var(--accent-soft, #e2f0e9); color: var(--accent, #086a54); } .ds-nav button:focus-visible { outline: 2px solid var(--focus-ring, #086a54); outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "description": "Standard bordered text input used in filter bars and connect forms.",
+      "html": "<input class=\"ds-input\" type=\"search\" placeholder=\"Search role or company…\" aria-label=\"Search\">",
+      "css": ".ds-input { width: 100%; min-height: 44px; padding: 0 14px; border: 1px solid var(--border-strong, #c8d0c8); border-radius: 7px; background: var(--surface, #ffffff); color: var(--ink, #17221e); font-size: 13px; } .ds-input::placeholder { color: var(--muted, #57625c); } .ds-input:focus-visible { outline: 2px solid var(--focus-ring, #086a54); outline-offset: 2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Application Desk",
+    "overview": "The Application Desk is a calm, crisp, flat-bordered workspace built for daily job-search scanning on desktop and mobile. In daylight (07:00–18:59 local time) it sits on warm Sage Paper (#f4f5f1) with crisp white surfaces (#ffffff) and hairline borders (#dce2db). After dusk (19:00–06:59 local time) it flips automatically to True OLED Black (#000000) with near-black panels (#0a0a0a) and subtle #1f1f1f dividers, paired with a persistent Auto | Light | Dark toggle (jat-theme-mode) and zero OS prefers-color-scheme override.\n\nVisual restraint lets status signals, follow-up urgency, and tailored CV availability carry the screen without clutter. Every interactive element stays flat, predictable, and generously tappable, avoiding decorative shadows, gradients, or motion choreography.",
+    "keyCharacteristics": [
+      "Dual calibrated palettes: Sage Paper light and True OLED Black (#000000) dark, auto-switched by browser local time with manual override.",
+      "Single sans family (Avenir Next system stack) with tight negative display tracking and tabular numerals (tabular-nums) for scores, salaries, and counts.",
+      "Flat tonal layering and crisp 1px hairline borders; card shadows are omitted entirely, with elevation reserved for the detail <dialog> in light mode only.",
+      "Dense desktop tables seamlessly transform into scannable stacked cards at <=960px and single-column layouts on phones (<=760px), preserving >=44px touch targets on key controls.",
+      "Zero-FOUC theme bootstrap via synchronous classic script (site/theme-init.js) respecting strict CSP without script-src 'unsafe-inline'."
+    ],
+    "rules": [
+      {
+        "name": "The True OLED Rule",
+        "body": "Dark mode must use pure #000000 for --canvas, #0a0a0a for --surface, and #1f1f1f hairlines with zero card drop shadows; never soften the canvas to mid-slate or gray.",
+        "section": "colors"
+      },
+      {
+        "name": "The Single-Accent Rule",
+        "body": "Forest Emerald (#086a54 / #52c4a0) is reserved strictly for primary actions, active selections, focus rings, and positive status—never decorative backgrounds.",
+        "section": "colors"
+      },
+      {
+        "name": "The Paired-Theme Rule",
+        "body": "Every new surface or semantic color must be declared as a CSS custom property in both :root and :root[data-theme=\"dark\"] with >=4.5:1 text contrast and >=3:1 focus-ring contrast.",
+        "section": "colors"
+      },
+      {
+        "name": "The Flat-Desk Rule",
+        "body": "Cards, stats strips, panels, tables, and filter bars must declare separation once with a 1px border—never add box-shadows to inline surfaces.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do use CSS custom properties declared in both :root and :root[data-theme=\"dark\"] for every color, border, hover, and backdrop value.",
+      "Do keep theme-init.js as a synchronous external classic script so strict CSP stays free of script-src 'unsafe-inline'.",
+      "Do use solid 2px solid var(--focus-ring) outlines on :focus-visible and tabular-nums on counts, salaries, and fit scores.",
+      "Do preserve >=44px hit targets on mobile controls and env(safe-area-inset-*) spacing across full-bleed shells and dialogs.",
+      "Do set <meta name=\"theme-color\"> dynamically to match --canvas (#f4f5f1 light / #000000 dark)."
+    ],
+    "donts": [
+      "Don't add drop shadows to cards, stats strips, or panels, or leave light-only hardcoded hex colors in component styles.",
+      "Don't override the timezone/toggle theme with OS prefers-color-scheme media queries.",
+      "Don't use transition: all or animate non-compositor properties; honor prefers-reduced-motion: reduce.",
+      "Don't widen CSP or store Google OAuth tokens in localStorage or service-worker caches.",
+      "Don't drop mobile card layouts below 960px or reintroduce 1px-high tap targets on interactive controls."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "0f8cd1514258905ab30274c139ee7921f0be74d30d12624b319b44f15b77f447"
+  }
+}

@@ -2,6 +2,7 @@ import { requestGoogleToken, isValidClientId, READONLY_SCOPE, WRITE_SCOPE } from
 import { loadSheetData } from './data.mjs';
 import { updateApplication, promoteScout } from './actions.mjs';
 import { mountDashboard } from './ui.mjs';
+import { initThemeController, syncThemeToggleButtons, themeToggleMarkup } from './theme.mjs';
 import { AUTO_REFRESH_MS, RETURN_REFRESH_MS, refreshStylesheet, shouldAutoRefresh, updateFollowUpBadge } from './pwa.mjs';
 
 const root = document.getElementById('app');
@@ -63,6 +64,7 @@ function renderConnect(errorMessage = '') {
         <p class="connect-privacy">Read-only by design. Your sheet stays private, and this app never stores your Google access token.</p>
       </section>
       <section class="connect-panel">
+        <div class="connect-theme-bar">${themeToggleMarkup('connect-theme-toggle')}</div>
         <form class="connect-form" data-connect-form novalidate>
           <h2>Connect your sheet</h2>
           <p>${collapseClientId ? 'Google will ask for read-only Sheets permission to load your tracker.' : 'Use a Google OAuth web client ID with access to the sheet. Google will ask for read-only Sheets permission.'}</p>
@@ -84,6 +86,7 @@ function renderConnect(errorMessage = '') {
         </form>
       </section>
     </main>`;
+  syncThemeToggleButtons();
 }
 
 function disconnect(message = '', { manual = false } = {}) {
@@ -324,6 +327,7 @@ document.addEventListener('visibilitychange', () => {
   attemptAutoRefresh(RETURN_REFRESH_MS);
 });
 
+initThemeController();
 renderConnect();
 if (autoReconnectEnabled()) connect(null, { silent: true });
 

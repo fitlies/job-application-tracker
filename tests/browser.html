@@ -94,6 +94,13 @@
         onRefresh() {}, onSignOut() {}
       });
       check('renders all four tab controls', document.querySelectorAll('[data-nav]').length === 4);
+      check('renders skip link targeting main view and hides decorative live dot', document.querySelector('.skip-link')?.getAttribute('href') === '#current-view' && document.querySelector('#current-view')?.getAttribute('tabindex') === '-1' && document.querySelector('.live-dot')?.getAttribute('aria-hidden') === 'true');
+      check('Overview Follow-ups panel exposes View all link', Boolean(document.querySelector('[data-open-view="followups"]')));
+      document.querySelector('[data-stat-status="Shortlisted"]').click();
+      check('Overview stat button jumps to filtered Applications and syncs URL', new URLSearchParams(location.search).get('view') === 'applications' && new URLSearchParams(location.search).get('status') === 'Shortlisted' && visibleRow('Beta Corp') && !visibleRow('Alpha Labs'));
+      document.querySelector('[data-reset-filters]').click();
+      document.querySelector('[data-nav="overview"]').click();
+      check('resetting filters and returning to Overview clears view/status URL params', !new URLSearchParams(location.search).has('view') && !new URLSearchParams(location.search).has('status'));
       document.querySelector('.sheet-notes summary').click();
       const overviewNote = document.querySelector('.sheet-notes li');
       check('renders a sheet-derived Overview note', overviewNote?.textContent === 'Update the Applications tab after each submission.' && isVisible(overviewNote));

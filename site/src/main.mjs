@@ -51,6 +51,10 @@ function renderLoading(message) {
 function renderConnect(errorMessage = '') {
   const clientId = config.googleClientId || storedClientId();
   const remember = storedClientId() ? autoReconnectEnabled() : true;
+  const collapseClientId = Boolean(config.googleClientId) && !/client id/i.test(errorMessage);
+  const clientIdField = `<label>Google OAuth client ID
+            <input name="google-client-id" type="text" value="${escapeHtml(clientId)}" placeholder="123-….apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+          </label>`;
   root.innerHTML = `
     <main class="connect-shell">
       <section class="connect-intro">
@@ -61,13 +65,12 @@ function renderConnect(errorMessage = '') {
       <section class="connect-panel">
         <form class="connect-form" data-connect-form novalidate>
           <h2>Connect your sheet</h2>
-          <p>Use a Google OAuth web client ID with access to the sheet. Google will ask for read-only Sheets permission.</p>
+          <p>${collapseClientId ? 'Google will ask for read-only Sheets permission to load your tracker.' : 'Use a Google OAuth web client ID with access to the sheet. Google will ask for read-only Sheets permission.'}</p>
           ${errorMessage ? `<p class="form-error" role="alert">${escapeHtml(errorMessage)}</p>` : ''}
-          <label>Google OAuth client ID
-            <input name="google-client-id" type="text" value="${escapeHtml(clientId)}" placeholder="123-… .apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false" required>
-          </label>
+          ${collapseClientId ? '' : clientIdField}
           <label class="remember-option"><input name="remember-browser" type="checkbox"${remember ? ' checked' : ''}><span>Remember this browser and reconnect when my Google session allows it. Access tokens are never saved.</span></label>
           <button class="button button-primary" type="submit">Connect with Google</button>
+          ${collapseClientId ? `<details class="connect-settings"><summary>Connection settings</summary>${clientIdField}</details>` : ''}
           <details>
             <summary>One-time Google Cloud setup</summary>
             <ol>
@@ -105,7 +108,8 @@ function showDashboardError(message) {
   error.className = 'form-error dashboard-error';
   error.setAttribute('role', 'alert');
   error.textContent = message;
-  root.querySelector('.current-view')?.prepend(error);
+  const host = root.querySelector('[data-dashboard-alerts]') || root.querySelector('.current-view');
+  host?.prepend(error);
 }
 
 async function enableEditing() {
@@ -219,6 +223,7 @@ async function refreshDashboard() {
       nextData = await readSheet();
     }
     if (controller.signal.aborted || tokenAtStart !== accessToken || !dashboard) return;
+    root.querySelector('.dashboard-error')?.remove();
     dashboard.update(nextData, new Date());
     syncFollowUpBadge(nextData);
     lastLoadedAt = Date.now();
@@ -251,7 +256,8 @@ function attemptAutoRefresh(thresholdMs) {
 async function connect(form, { silent = false } = {}) {
   if (busy) return;
   const formData = form ? new FormData(form) : null;
-  const clientId = String(config.googleClientId || formData?.get('google-client-id') || storedClientId() || '').trim();
+  const formClientId = formData ? String(formData.get('google-client-id') || '').trim() : '';
+  const clientId = (formClientId || config.googleClientId || storedClientId() || '').trim();
   if (!isValidClientId(clientId)) {
     renderConnect('Enter a valid Google OAuth web client ID. It should end in .apps.googleusercontent.com.');
     return;

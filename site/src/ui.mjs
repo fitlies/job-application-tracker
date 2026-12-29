@@ -152,14 +152,58 @@ function detailRows(rows) {
   ).join('')}</dl>`;
 }
 
+const VALID_VIEWS = new Set(['overview', 'applications', 'followups', 'scout']);
+
+function readUrlState() {
+  const params = new URLSearchParams(location.search);
+  const rawView = params.get('view');
+  const view = VALID_VIEWS.has(rawView) ? rawView : 'overview';
+  const parseSort = (raw, columns, fallback) => {
+    const [key, dir] = String(raw || '').split(':');
+    if (key === '') return fallback;
+    if (!columns.some(column => column.key === key)) return fallback;
+    return { key, dir: Number(dir) === -1 ? -1 : 1 };
+  };
+  return {
+    view,
+    applicationSearch: params.get('aq') || '',
+    applicationStatus: params.get('status') || '',
+    scoutSearch: params.get('sq') || '',
+    scoutTriage: params.get('triage') || '',
+    scoutSource: params.get('source') || '',
+    applicationSort: params.has('asort') ? parseSort(params.get('asort'), APPLICATION_COLUMNS, { key: '', dir: 1 }) : { key: '', dir: 1 },
+    scoutSort: params.has('ssort') ? parseSort(params.get('ssort'), SCOUT_COLUMNS, { key: 'fit', dir: -1 }) : { key: 'fit', dir: -1 }
+  };
+}
+
+function writeUrlState(state) {
+  try {
+    const params = new URLSearchParams(location.search);
+    const setOrDelete = (key, value) => {
+      if (value) params.set(key, value);
+      else params.delete(key);
+    };
+    setOrDelete('view', state.view === 'overview' ? '' : state.view);
+    setOrDelete('aq', state.applicationSearch);
+    setOrDelete('status', state.applicationStatus);
+    setOrDelete('sq', state.scoutSearch);
+    setOrDelete('triage', state.scoutTriage);
+    setOrDelete('source', state.scoutSource);
+    setOrDelete('asort', state.applicationSort.key ? sortValue(state.applicationSort) : '');
+    setOrDelete('ssort', (state.scoutSort.key === 'fit' && state.scoutSort.dir === -1) ? '' : sortValue(state.scoutSort));
+    const query = params.toString();
+    const nextUrl = `${location.pathname}${query ? `?${query}` : ''}${location.hash}`;
+    history.replaceState(null, '', nextUrl);
+  } catch { /* Sandboxed previews or restricted origins still work without URL sync. */ }
+}
+
 export function mountDashboard(root, data, options = {}) {
   const events = new AbortController();
-  const state = {
-    view: 'overview', applicationSearch: '', applicationStatus: '',
-    scoutSearch: '', scoutTriage: '', scoutSource: '',
-    applicationSort: { key: '', dir: 1 },
-    scoutSort: { key: 'fit', dir: -1 }
-  };
+  const state = readUrlState();
+  if (state.applicationStatus && !uniqueValues(data.applications, 'status').includes(state.applicationStatus)) state.applicationStatus = '';
+  if (state.scoutTriage && !uniqueValues(data.scout, 'triage').includes(state.scoutTriage)) state.scoutTriage = '';
+  if (state.scoutSource && !uniqueValues(data.scout, 'source').includes(state.scoutSource)) state.scoutSource = '';
+  const syncUrl = () => writeUrlState(state);
   const updated = options.lastUpdated || new Date();
   const updatedLabel = new Intl.DateTimeFormat('en-SG', {
     day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit'
@@ -167,13 +211,14 @@ export function mountDashboard(root, data, options = {}) {
 
   root.innerHTML = `
     <div class="tracker-shell">
+      <a class="skip-link" href="#current-view">Skip to content</a>
       <header class="topbar">
         <div class="brand-lockup">
           <span class="brand-mark" aria-hidden="true">JT</span>
           <div><strong>Job tracker</strong><span>Private workspace</span></div>
         </div>
         <div class="topbar-actions">
-          <span class="connection-state"><span class="live-dot"></span>Live Google Sheet</span>
+          <span class="connection-state"><span class="live-dot" aria-hidden="true"></span>Live Google Sheet</span>
           ${options.onEnableEdit && !options.canEdit ? '<button class="button button-quiet" type="button" data-enable-edit>Enable editing</button>' : ''}
           ${options.onRefresh ? '<button class="button button-quiet" type="button" data-refresh>Refresh</button>' : ''}
           ${options.onSignOut ? '<button class="button button-quiet" type="button" data-signout>Disconnect</button>' : ''}
@@ -193,8 +238,9 @@ export function mountDashboard(root, data, options = {}) {
         <button type="button" data-nav="followups">Follow-ups <span>${urgentFollowUpCount(data.applications, singaporeDateKey(options.now ? options.now() : new Date()))}</span></button>
         <button type="button" data-nav="scout">Scout feed <span>${data.scout.length}</span></button>
       </nav>
+      <div data-dashboard-alerts></div>
       <p class="followup-feedback" data-followup-feedback role="status" aria-live="polite"></p>
-      <main id="current-view" class="current-view"></main>
+      <main id="current-view" class="current-view" tabindex="-1"></main>
       <footer class="tracker-footer"><span data-workspace-mode>${options.canEdit ? 'Editing enabled · Writes are read back for verification' : 'Read-only · Source remains in Google Sheets'}</span><span>Blank CVs are not yet tailored</span></footer>
     </div>
     <dialog class="record-dialog" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>`;
@@ -354,17 +400,17 @@ export function mountDashboard(root, data, options = {}) {
     const notes = data.overview.map(row => row[4]).filter(value => value && value !== 'How to use').slice(0, 4);
     viewRoot.innerHTML = `
       <section class="stats-strip" aria-label="Pipeline summary">
-        <div><span>Tracked roles</span><strong>${data.applications.length}</strong><small>Applications master</small></div>
-        <div><span>Applied</span><strong>${counts.Applied || 0}</strong><small>Submissions in motion</small></div>
-        <div><span>Shortlisted</span><strong>${counts.Shortlisted || 0}</strong><small>Fit review or tailoring</small></div>
-        <div><span>Follow-ups</span><strong data-followup-count>${urgentCount}</strong><small>Overdue or due today</small></div>
-        <div><span>Scout review</span><strong>${reviewCount}</strong><small>Saved openings to assess</small></div>
+        <button type="button" class="stat-button" data-stat-view="applications"><span>Tracked roles</span><strong>${data.applications.length}</strong><small>Applications master</small></button>
+        <button type="button" class="stat-button" data-stat-view="applications" data-stat-status="Applied"><span>Applied</span><strong>${counts.Applied || 0}</strong><small>Submissions in motion</small></button>
+        <button type="button" class="stat-button" data-stat-view="applications" data-stat-status="Shortlisted"><span>Shortlisted</span><strong>${counts.Shortlisted || 0}</strong><small>Fit review or tailoring</small></button>
+        <button type="button" class="stat-button" data-stat-view="followups"><span>Follow-ups</span><strong data-followup-count>${urgentCount}</strong><small>Overdue or due today</small></button>
+        <button type="button" class="stat-button" data-stat-view="scout" data-stat-triage="Review vacancy"><span>Scout review</span><strong>${reviewCount}</strong><small>Saved openings to assess</small></button>
       </section>
       <div class="overview-grid">
         <section class="panel pipeline-panel"><div class="section-heading"><div><p class="eyebrow">PIPELINE</p><h2>Where each role stands</h2></div><button class="text-button" type="button" data-open-view="applications">View all</button></div>
           <div class="pipeline-list">${STATUS_ORDER.map(status => `<div class="pipeline-row"><span>${status}</span><span class="pipeline-track"><span style="width:${(counts[status] || 0) / maxStatus * 100}%"></span></span><strong>${counts[status] || 0}</strong></div>`).join('')}</div>
         </section>
-        <section class="panel"><div class="section-heading"><div><p class="eyebrow">NEXT UP</p><h2>Follow-ups scheduled</h2></div></div>
+        <section class="panel"><div class="section-heading"><div><p class="eyebrow">NEXT UP</p><h2>Follow-ups scheduled</h2></div><button class="text-button" type="button" data-open-view="followups">View all</button></div>
           <div class="action-list">${followUps.length ? followUps.map(({ record, index }) => `<button type="button" class="action-item" data-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="action-date">${dueDate(record.followUpDue)}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)} · ${escapeHtml(record.nextAction || 'Review')}</small></span><span aria-hidden="true">→</span></button>`).join('') : '<p class="quiet-empty">No follow-up dates recorded.</p>'}</div>
         </section>
       </div>
@@ -542,6 +588,29 @@ export function mountDashboard(root, data, options = {}) {
   }
 
   root.addEventListener('click', event => {
+    const statButton = event.target.closest('[data-stat-view]');
+    if (statButton) {
+      const nextView = statButton.dataset.statView;
+      if (nextView === 'applications') {
+        const wanted = statButton.dataset.statStatus || '';
+        state.applicationSearch = '';
+        state.applicationStatus = wanted && uniqueValues(data.applications, 'status').includes(wanted) ? wanted : '';
+      }
+      if (nextView === 'scout') {
+        const wanted = statButton.dataset.statTriage || '';
+        state.scoutSearch = '';
+        state.scoutSource = '';
+        state.scoutTriage = wanted && uniqueValues(data.scout, 'triage').includes(wanted) ? wanted : '';
+      }
+      if (nextView !== state.view) {
+        const feedback = root.querySelector('[data-followup-feedback]');
+        if (feedback) feedback.textContent = '';
+      }
+      state.view = nextView;
+      syncUrl();
+      renderCurrentView();
+      return;
+    }
     const nav = event.target.closest('[data-nav], [data-open-view]');
     if (nav) {
       const nextView = nav.dataset.nav || nav.dataset.openView;
@@ -550,6 +619,7 @@ export function mountDashboard(root, data, options = {}) {
         if (feedback) feedback.textContent = '';
       }
       state.view = nextView;
+      syncUrl();
       renderCurrentView();
       return;
     }
@@ -561,6 +631,7 @@ export function mountDashboard(root, data, options = {}) {
       else { sort.key = key; sort.dir = 1; }
       const select = root.querySelector('[data-sort-select]');
       if (select) select.value = sortValue(sort);
+      syncUrl();
       if (state.view === 'applications') updateApplicationResults();
       else updateScoutResults();
       return;
@@ -578,6 +649,7 @@ export function mountDashboard(root, data, options = {}) {
     if (event.target.closest('[data-reset-filters]')) {
       if (state.view === 'applications') { state.applicationSearch = ''; state.applicationStatus = ''; }
       if (state.view === 'scout') { state.scoutSearch = ''; state.scoutTriage = ''; state.scoutSource = ''; }
+      syncUrl();
       renderCurrentView();
     }
   }, { signal: events.signal });
@@ -616,19 +688,20 @@ export function mountDashboard(root, data, options = {}) {
 
   root.addEventListener('input', event => {
     if (!event.target.matches('[data-search]')) return;
-    if (state.view === 'applications') { state.applicationSearch = event.target.value; updateApplicationResults(); }
-    if (state.view === 'scout') { state.scoutSearch = event.target.value; updateScoutResults(); }
+    if (state.view === 'applications') { state.applicationSearch = event.target.value; syncUrl(); updateApplicationResults(); }
+    if (state.view === 'scout') { state.scoutSearch = event.target.value; syncUrl(); updateScoutResults(); }
   }, { signal: events.signal });
 
   root.addEventListener('change', event => {
-    if (event.target.matches('[data-status-filter]')) { state.applicationStatus = event.target.value; updateApplicationResults(); }
-    if (event.target.matches('[data-triage-filter]')) { state.scoutTriage = event.target.value; updateScoutResults(); }
-    if (event.target.matches('[data-source-filter]')) { state.scoutSource = event.target.value; updateScoutResults(); }
+    if (event.target.matches('[data-status-filter]')) { state.applicationStatus = event.target.value; syncUrl(); updateApplicationResults(); }
+    if (event.target.matches('[data-triage-filter]')) { state.scoutTriage = event.target.value; syncUrl(); updateScoutResults(); }
+    if (event.target.matches('[data-source-filter]')) { state.scoutSource = event.target.value; syncUrl(); updateScoutResults(); }
     if (event.target.matches('[data-sort-select]')) {
       const [key, dir] = event.target.value.split(':');
       const sort = state.view === 'applications' ? state.applicationSort : state.scoutSort;
       sort.key = key;
       sort.dir = Number(dir) === -1 ? -1 : 1;
+      syncUrl();
       if (state.view === 'applications') updateApplicationResults();
       else updateScoutResults();
     }
@@ -640,7 +713,12 @@ export function mountDashboard(root, data, options = {}) {
 
   renderCurrentView();
   return {
-    setView(view) { state.view = view; renderCurrentView(); },
+    setView(view) {
+      if (!VALID_VIEWS.has(view)) return;
+      state.view = view;
+      syncUrl();
+      renderCurrentView();
+    },
     setEditing(enabled) {
       options.canEdit = Boolean(enabled);
       root.querySelector('[data-enable-edit]')?.remove();
@@ -652,9 +730,11 @@ export function mountDashboard(root, data, options = {}) {
     destroy() { events.abort(); },
     update(nextData, nextUpdated = new Date()) {
       data = nextData;
-      if (!uniqueValues(data.applications, 'status').includes(state.applicationStatus)) state.applicationStatus = '';
-      if (!uniqueValues(data.scout, 'triage').includes(state.scoutTriage)) state.scoutTriage = '';
-      if (!uniqueValues(data.scout, 'source').includes(state.scoutSource)) state.scoutSource = '';
+      let filterCleared = false;
+      if (state.applicationStatus && !uniqueValues(data.applications, 'status').includes(state.applicationStatus)) { state.applicationStatus = ''; filterCleared = true; }
+      if (state.scoutTriage && !uniqueValues(data.scout, 'triage').includes(state.scoutTriage)) { state.scoutTriage = ''; filterCleared = true; }
+      if (state.scoutSource && !uniqueValues(data.scout, 'source').includes(state.scoutSource)) { state.scoutSource = ''; filterCleared = true; }
+      if (filterCleared) syncUrl();
       root.querySelector('[data-nav="applications"] span').textContent = data.applications.length;
       root.querySelector('[data-nav="followups"] span').textContent = urgentFollowUpCount(data.applications, todayKey());
       root.querySelector('[data-nav="scout"] span').textContent = data.scout.length;

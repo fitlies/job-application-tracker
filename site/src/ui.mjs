@@ -4,6 +4,7 @@ import { applicationVerification, verificationLabel, verificationTime } from './
 
 const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
 const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
+const compactNumber = new Intl.NumberFormat('en-SG', { notation: 'compact', maximumFractionDigits: 1 });
 
 const APPLICATION_COLUMNS = [
   { key: 'role', label: 'Role / company', asc: 'Role / company A–Z', desc: 'Role / company Z–A', value: record => String(record.role || record.company || '').toLowerCase() },
@@ -47,7 +48,8 @@ function sortableHeaders(columns, sort) {
     const active = sort.key === column.key;
     const ariaSort = active ? (sort.dir === 1 ? 'ascending' : 'descending') : 'none';
     const arrow = active ? (sort.dir === 1 ? '▲' : '▼') : '↕';
-    return `<th scope="col" aria-sort="${ariaSort}"><button type="button" class="sort-header${active ? ' is-sorted' : ''}" data-sort="${column.key}" aria-label="Sort by ${escapeHtml(column.label)}">${escapeHtml(column.label)}<span class="sort-arrow" aria-hidden="true">${arrow}</span></button></th>`;
+    const ariaLabel = `Sort by ${column.label}${active ? (sort.dir === 1 ? ', sorted ascending' : ', sorted descending') : ''}`;
+    return `<th scope="col" aria-sort="${ariaSort}"><button type="button" class="sort-header${active ? ' is-sorted' : ''}" data-sort="${column.key}" aria-label="${escapeHtml(ariaLabel)}">${escapeHtml(column.label)}<span class="sort-arrow" aria-hidden="true">${arrow}</span></button></th>`;
   }).join('')}</tr>`;
 }
 
@@ -73,7 +75,7 @@ function formatSalary(min, max, precise = false) {
     if (min !== '') return `From ${money.format(min)} / month`;
     return `Up to ${money.format(max)} / month`;
   }
-  const compact = value => `S$${Number(value) / 1000}k`;
+  const compact = value => `S$${compactNumber.format(Number(value))}`;
   if (min !== '' && max !== '') return `${compact(min)}–${compact(max)} / mo`;
   if (min !== '') return `${compact(min)}+ / mo`;
   return `Up to ${compact(max)} / mo`;
@@ -133,7 +135,7 @@ function sortSelect(columns, sort, includeDefault, label) {
       options.push(`<option value="${optionValue}"${value === optionValue ? ' selected' : ''}>${escapeHtml(dir === 1 ? column.asc : column.desc)}</option>`);
     });
   });
-  return `<label class="sort-field"><span aria-hidden="true">Sort</span><select data-sort-select aria-label="${escapeHtml(label)}">${options.join('')}</select></label>`;
+  return `<label class="sort-field"><span aria-hidden="true">Sort</span><select name="sort" data-sort-select aria-label="${escapeHtml(label)}">${options.join('')}</select></label>`;
 }
 
 function optionTags(values, selected, allLabel) {
@@ -424,8 +426,8 @@ export function mountDashboard(root, data, options = {}) {
     viewRoot.innerHTML = `
       <section class="view-heading"><div><p class="eyebrow">APPLICATIONS MASTER</p><h2>Roles you’re tracking</h2></div><p id="application-count" class="result-count"></p></section>
       <div class="filter-bar">
-        <label class="search-field"><span class="sr-only">Search applications</span><input type="search" placeholder="Search company, role, action…" value="${escapeHtml(state.applicationSearch)}" data-search></label>
-        <label><span>Status</span><select data-status-filter>${optionTags(uniqueValues(data.applications, 'status'), state.applicationStatus, 'All statuses')}</select></label>
+        <label class="search-field"><span class="sr-only">Search applications</span><input name="application-search" type="search" autocomplete="off" placeholder="Search company, role, action…" value="${escapeHtml(state.applicationSearch)}" data-search></label>
+        <label><span>Status</span><select name="status" data-status-filter>${optionTags(uniqueValues(data.applications, 'status'), state.applicationStatus, 'All statuses')}</select></label>
         ${sortSelect(APPLICATION_COLUMNS, state.applicationSort, true, 'Sort applications')}
         <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
       </div>
@@ -437,9 +439,9 @@ export function mountDashboard(root, data, options = {}) {
     viewRoot.innerHTML = `
       <section class="view-heading"><div><p class="eyebrow">SAVED OPENINGS</p><h2>Scout feed</h2><p class="view-description">Source inventory, sorted by fit. Review the vacancy before treating it as a new lead.</p></div><p id="scout-count" class="result-count"></p></section>
       <div class="filter-bar filter-bar-wide">
-        <label class="search-field"><span class="sr-only">Search Scout feed</span><input type="search" placeholder="Search company, role, source…" value="${escapeHtml(state.scoutSearch)}" data-search></label>
-        <label><span>Triage</span><select data-triage-filter>${optionTags(uniqueValues(data.scout, 'triage'), state.scoutTriage, 'All triage states')}</select></label>
-        <label><span>Source</span><select data-source-filter>${optionTags(uniqueValues(data.scout, 'source'), state.scoutSource, 'All sources')}</select></label>
+        <label class="search-field"><span class="sr-only">Search Scout feed</span><input name="scout-search" type="search" autocomplete="off" placeholder="Search company, role, source…" value="${escapeHtml(state.scoutSearch)}" data-search></label>
+        <label><span>Triage</span><select name="triage" data-triage-filter>${optionTags(uniqueValues(data.scout, 'triage'), state.scoutTriage, 'All triage states')}</select></label>
+        <label><span>Source</span><select name="source" data-source-filter>${optionTags(uniqueValues(data.scout, 'source'), state.scoutSource, 'All sources')}</select></label>
         ${sortSelect(SCOUT_COLUMNS, state.scoutSort, false, 'Sort Scout openings')}
         <button class="button button-quiet filter-reset" type="button" data-reset-filters>Reset</button>
       </div>

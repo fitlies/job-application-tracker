@@ -4,9 +4,20 @@ export function verificationLabel(record = {}, now = Date.now()) {
   if (record.linkState === 'Expired') return 'Expired';
   return record.linkState === 'Verified Live ✓' && record.verificationResult === 'Confirmed' && age >= 0 && age < 48 * 3600000 ? 'Verified live' : 'Unconfirmed';
 }
+const verifiedDateFormatter = new Intl.DateTimeFormat('en-SG', {
+  timeZone: 'Asia/Singapore',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZoneName: 'short'
+});
+
 export function verificationTime(record = {}) {
   const time = Date.parse(record.lastVerifiedAt);
-  return Number.isFinite(time) ? new Date(time).toLocaleString('en-SG', {timeZone:'Asia/Singapore'}) + ' SGT' : 'No successful verification recorded';
+  return Number.isFinite(time) ? verifiedDateFormatter.format(time) : 'No successful verification recorded';
 }
 
 export function applicationVerification(application, scout) {

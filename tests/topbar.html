@@ -36,16 +36,16 @@
       });
 
       const actions = [...document.querySelectorAll('.topbar-actions [data-enable-edit], .topbar-actions [data-refresh], .topbar-actions [data-signout]')];
-      const themeSelects = [...document.querySelectorAll('.topbar-actions .theme-select')];
+      const themeControls = [...document.querySelectorAll('.topbar-actions [data-theme-toggle]')];
       check('renders all three topbar actions', actions.length === 3 && actions.every(isVisible));
-      check('renders the theme selector with all four modes', themeSelects.length === 1 && themeSelects.every(isVisible) && ['auto', 'light', 'dark', 'oled'].every(mode => themeSelects[0].querySelector(`option[value="${mode}"]`)));
+      check('renders the theme cycle button', themeControls.length === 1 && themeControls.every(isVisible) && themeControls[0].tagName === 'BUTTON' && /Theme: (Auto|Light|Dark|OLED)/.test(themeControls[0].textContent));
       check('no horizontal overflow with topbar actions', document.documentElement.scrollWidth <= innerWidth);
-      const clipped = [...actions, ...themeSelects].filter(button => {
+      const clipped = [...actions, ...themeControls].filter(button => {
         const rect = button.getBoundingClientRect();
         return rect.left < -0.5 || rect.right > innerWidth + 0.5;
       });
       check('topbar actions stay inside the viewport', clipped.length === 0);
-      const wrapped = [...actions, ...themeSelects].filter(button => button.scrollWidth > button.clientWidth + 1);
+      const wrapped = [...actions, ...themeControls].filter(button => button.scrollWidth > button.clientWidth + 1);
       check('topbar action labels are not clipped', wrapped.length === 0);
       if (new URLSearchParams(location.search).has('narrow')) {
         check('narrow scenario really runs at 320px', innerWidth <= 320);

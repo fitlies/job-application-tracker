@@ -1,24 +1,23 @@
 import { followUpGroup, parseFollowUpDate, singaporeDateKey, snoozeDateKey, urgentFollowUpCount } from './dates.mjs';
 import { applicationVerification, verificationLabel, verificationTime } from './verification.mjs';
 
-export function themeSelectMarkup(id = 'theme-select') {
-  return `<label class="theme-field"><span class="sr-only">Theme</span><select class="theme-select" id="${id}" data-theme-select aria-label="Theme">
-    <option value="auto">Auto</option>
-    <option value="light">Light</option>
-    <option value="dark">Dark</option>
-    <option value="oled">OLED</option>
-  </select></label>`;
+export function themeToggleMarkup(id = 'theme-toggle') {
+  return `<button type="button" class="theme-toggle-btn" id="${id}" data-theme-toggle aria-label="Theme">Theme: Auto</button>`;
 }
 
-export function bindThemeSelect(scope = document) {
+export function bindThemeToggle(scope = document) {
   const api = typeof window !== 'undefined' ? window.FitriTheme : null;
-  scope.querySelectorAll('[data-theme-select]').forEach(select => {
-    if (api) select.value = api.get();
-    if (select.dataset.themeBound) return;
-    select.dataset.themeBound = '1';
-    select.addEventListener('change', () => {
-      if (api) api.set(select.value);
-    });
+  if (!api) return;
+  const labels = { auto: 'Theme: Auto', light: 'Theme: Light', dark: 'Theme: Dark', oled: 'Theme: OLED' };
+  scope.querySelectorAll('[data-theme-toggle]').forEach(button => {
+    if (button.dataset.themeBound) return;
+    button.dataset.themeBound = '1';
+    const mode = api.get();
+    const label = labels[mode] || labels.auto;
+    button.textContent = label;
+    button.setAttribute('aria-label', `${label} (click to switch)`);
+    button.dataset.themeState = mode;
+    button.addEventListener('click', () => api.cycle());
   });
 }
 
@@ -241,7 +240,7 @@ export function mountDashboard(root, data, options = {}) {
         </div>
         <div class="topbar-actions">
           <span class="connection-state"><span class="live-dot" aria-hidden="true"></span>Live Google Sheet</span>
-          ${themeSelectMarkup('dashboard-theme-toggle')}
+          ${themeToggleMarkup('dashboard-theme-toggle')}
           ${options.onEnableEdit && !options.canEdit ? '<button class="button button-quiet" type="button" data-enable-edit>Enable editing</button>' : ''}
           ${options.onRefresh ? '<button class="button button-quiet" type="button" data-refresh>Refresh</button>' : ''}
           ${options.onSignOut ? '<button class="button button-quiet" type="button" data-signout>Disconnect</button>' : ''}
@@ -271,7 +270,7 @@ export function mountDashboard(root, data, options = {}) {
   const viewRoot = root.querySelector('#current-view');
   const dialog = root.querySelector('dialog');
   const dialogContent = root.querySelector('#dialog-content');
-  bindThemeSelect(root);
+  bindThemeToggle(root);
   const formRecords = new WeakMap();
   const inlineRecords = new WeakMap();
   const clock = options.now || (() => new Date());

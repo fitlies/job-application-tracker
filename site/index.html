@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="job-tracker" data-theme="auto">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="description" content="A private, responsive view of your job applications and Scout openings, live from Google Sheets.">
-  <meta name="theme-color" content="#f4f5f1">
+  <meta name="theme-color" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Job Tracker">
@@ -14,7 +14,9 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://accounts.google.com; connect-src 'self' https://sheets.googleapis.com https://accounts.google.com https://oauth2.googleapis.com; frame-src https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>Job application tracker</title>
   <script src="./theme-init.js"></script>
+  <script src="./theme-toggle.js"></script>
   <link rel="preconnect" href="https://accounts.google.com">
+  <link rel="stylesheet" href="./design-tokens.css">
   <link rel="stylesheet" id="tracker-styles" href="./assets/styles.css">
   <script src="./config.js" defer></script>
   <script src="https://accounts.google.com/gsi/client" async defer></script>

@@ -1,0 +1,591 @@
+/* ==========================================================================
+   Fitri Core Design Tokens ("Precision Utility" — Geist + Linear + HIG)
+   Canonical source: ~/Documents/claude-home/core/design-tokens.css
+   Zero dependencies. Drop into vanilla HTML, CF Workers, or Tauri apps.
+   Usage:
+     <html lang="en" data-app="command-center" data-theme="auto">
+     <html lang="en" data-app="sanfit" data-density="comfortable">
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* --- Typography --- */
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text",
+    "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Geist Mono", Menlo, Monaco, Consolas,
+    monospace;
+
+  --text-xs: 0.75rem;      /* 12px — timestamps, micro metadata */
+  --text-sm: 0.8125rem;    /* 13px — dense table cells, pills, secondary labels */
+  --text-base: 0.9375rem;  /* 15px — primary body and controls */
+  --text-lg: 1.125rem;     /* 18px — section headings */
+  --text-xl: 1.375rem;     /* 22px — mobile h1 / KPI figures */
+  --text-2xl: 1.625rem;    /* 26px — desktop h1 / hero KPI */
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+
+  /* --- Spacing & Density (Default: Compact for Ops/Data Tools) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --pad-card: 14px;
+  --pad-cell-y: 8px;
+  --pad-cell-x: 10px;
+  --gap-grid: 12px;
+  --tap-min: 44px;         /* Apple HIG minimum mobile touch target */
+
+  /* --- Radii & Hairline Borders --- */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+  --border-w: 1px;
+
+  /* --- Motion (Impeccable-safe: never use transition: all) --- */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 180ms;
+
+  /* --- Z-index Layers --- */
+  --z-sticky: 20;
+  --z-header: 30;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  /* --- Light Theme Surfaces & Neutrals (Default) --- */
+  --bg-canvas: #ffffff;
+  --bg-surface: #fafafa;
+  --bg-subtle: #f4f4f5;
+  --bg-hover: #ececef;
+
+  --border-subtle: #e4e4e7;
+  --border-strong: #d4d4d8;
+
+  --text-primary: #09090b;    /* >19:1 on #fff */
+  --text-secondary: #52525b;  /* 7.5:1 on #fff */
+  --text-muted: #6b6b76;      /* 5.2:1 on #fff (WCAG AA safe) */
+
+  --shadow-sm: 0 1px 2px rgba(9, 9, 11, 0.04);
+  --shadow-md: 0 4px 12px rgba(9, 9, 11, 0.08);
+
+  /* --- Semantic Status (Light — WCAG AA) --- */
+  --status-ok: #047857;
+  --status-ok-bg: #ecfdf5;
+  --status-ok-border: #a7f3d0;
+
+  --status-warn: #b45309;
+  --status-warn-bg: #fffbeb;
+  --status-warn-border: #fde68a;
+
+  --status-err: #b91c1c;
+  --status-err-bg: #fef2f2;
+  --status-err-border: #fecaca;
+
+  --status-info: #1d4ed8;
+  --status-info-bg: #eff6ff;
+  --status-info-border: #bfdbfe;
+
+  /* --- Default Accent (Neutral Zinc — overridden by [data-app]) --- */
+  --accent: #18181b;
+  --accent-hover: #27272a;
+  --accent-fg: #ffffff;
+  --accent-soft: #f4f4f5;
+  --accent-border: #d4d4d8;
+}
+
+/* ==========================================================================
+   Density Override: Comfortable (+4px breathing room for consumer/family apps)
+   ========================================================================== */
+:root[data-density="comfortable"] {
+  --pad-card: 18px;
+  --pad-cell-y: 12px;
+  --pad-cell-x: 14px;
+  --gap-grid: 16px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+}
+
+/* ==========================================================================
+   Dark Theme (Linear-calibrated charcoal — Auto when OS is dark, or explicit)
+   ========================================================================== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="oled"]) {
+    --bg-canvas: #0a0a0b;
+    --bg-surface: #111113;
+    --bg-subtle: #18181b;
+    --bg-hover: #222226;
+
+    --border-subtle: #27272a;
+    --border-strong: #3f3f46;
+
+    --text-primary: #fafafa;
+    --text-secondary: #a1a1aa;
+    --text-muted: #94949f;    /* >=4.8:1 on #0a0a0b */
+
+    --shadow-sm: none;
+    --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+
+    --status-ok: #34d399;
+    --status-ok-bg: rgba(16, 185, 129, 0.12);
+    --status-ok-border: rgba(52, 211, 153, 0.28);
+
+    --status-warn: #fbbf24;
+    --status-warn-bg: rgba(245, 158, 11, 0.12);
+    --status-warn-border: rgba(251, 191, 36, 0.28);
+
+    --status-err: #f87171;
+    --status-err-bg: rgba(239, 68, 68, 0.12);
+    --status-err-border: rgba(248, 113, 113, 0.28);
+
+    --status-info: #60a5fa;
+    --status-info-bg: rgba(59, 130, 246, 0.12);
+    --status-info-border: rgba(96, 165, 250, 0.28);
+
+    --accent: #fafafa;
+    --accent-hover: #e4e4e7;
+    --accent-fg: #09090b;
+    --accent-soft: #1f1f23;
+    --accent-border: #3f3f46;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0a0a0b;
+  --bg-surface: #111113;
+  --bg-subtle: #18181b;
+  --bg-hover: #222226;
+
+  --border-subtle: #27272a;
+  --border-strong: #3f3f46;
+
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+  --text-muted: #94949f;
+
+  --shadow-sm: none;
+  --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.45);
+
+  --status-ok: #34d399;
+  --status-ok-bg: rgba(16, 185, 129, 0.12);
+  --status-ok-border: rgba(52, 211, 153, 0.28);
+
+  --status-warn: #fbbf24;
+  --status-warn-bg: rgba(245, 158, 11, 0.12);
+  --status-warn-border: rgba(251, 191, 36, 0.28);
+
+  --status-err: #f87171;
+  --status-err-bg: rgba(239, 68, 68, 0.12);
+  --status-err-border: rgba(248, 113, 113, 0.28);
+
+  --status-info: #60a5fa;
+  --status-info-bg: rgba(59, 130, 246, 0.12);
+  --status-info-border: rgba(96, 165, 250, 0.28);
+
+  --accent: #fafafa;
+  --accent-hover: #e4e4e7;
+  --accent-fg: #09090b;
+  --accent-soft: #1f1f23;
+  --accent-border: #3f3f46;
+}
+
+/* ==========================================================================
+   OLED True-Black Theme (#000000 canvas — matches existing dashboard toggles)
+   ========================================================================== */
+:root[data-theme="oled"] {
+  color-scheme: dark;
+  --bg-canvas: #000000;
+  --bg-surface: #0a0a0c;
+  --bg-subtle: #121215;
+  --bg-hover: #1b1b20;
+
+  --border-subtle: #232329;
+  --border-strong: #383842;
+
+  --text-primary: #ffffff;
+  --text-secondary: #a1a1aa;
+  --text-muted: #94949f;
+
+  --shadow-sm: none;
+  --shadow-md: none;
+
+  --status-ok: #34d399;
+  --status-ok-bg: rgba(16, 185, 129, 0.14);
+  --status-ok-border: rgba(52, 211, 153, 0.32);
+
+  --status-warn: #fbbf24;
+  --status-warn-bg: rgba(245, 158, 11, 0.14);
+  --status-warn-border: rgba(251, 191, 36, 0.32);
+
+  --status-err: #f87171;
+  --status-err-bg: rgba(239, 68, 68, 0.14);
+  --status-err-border: rgba(248, 113, 113, 0.32);
+
+  --status-info: #60a5fa;
+  --status-info-bg: rgba(59, 130, 246, 0.14);
+  --status-info-border: rgba(96, 165, 250, 0.32);
+
+  --accent: #ffffff;
+  --accent-hover: #e4e4e7;
+  --accent-fg: #000000;
+  --accent-soft: #16161a;
+  --accent-border: #383842;
+}
+
+/* ==========================================================================
+   Per-App Accent Overrides (1 accent per app; Light + Dark/OLED AA paired)
+   ========================================================================== */
+
+/* Money Ledger — Emerald */
+:root[data-app="money-ledger"] {
+  --accent: #047857;
+  --accent-hover: #065f46;
+  --accent-fg: #ffffff;
+  --accent-soft: #ecfdf5;
+  --accent-border: #a7f3d0;
+}
+:root[data-app="money-ledger"][data-theme="dark"],
+:root[data-app="money-ledger"][data-theme="oled"] {
+  --accent: #34d399;
+  --accent-hover: #6ee7b7;
+  --accent-fg: #052e16;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent-border: rgba(52, 211, 153, 0.32);
+}
+
+/* Job Application Tracker — Indigo */
+:root[data-app="job-tracker"] {
+  --accent: #4338ca;
+  --accent-hover: #3730a3;
+  --accent-fg: #ffffff;
+  --accent-soft: #eef2ff;
+  --accent-border: #c7d2fe;
+}
+:root[data-app="job-tracker"][data-theme="dark"],
+:root[data-app="job-tracker"][data-theme="oled"] {
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-fg: #1e1b4b;
+  --accent-soft: rgba(99, 102, 241, 0.15);
+  --accent-border: rgba(129, 140, 248, 0.35);
+}
+
+/* Sanfit Loft — Amber / Terracotta */
+:root[data-app="sanfit-loft"] {
+  --accent: #b45309;
+  --accent-hover: #92400e;
+  --accent-fg: #ffffff;
+  --accent-soft: #fffbeb;
+  --accent-border: #fde68a;
+}
+:root[data-app="sanfit-loft"][data-theme="dark"],
+:root[data-app="sanfit-loft"][data-theme="oled"] {
+  --accent: #fbbf24;
+  --accent-hover: #fcd34d;
+  --accent-fg: #451a03;
+  --accent-soft: rgba(245, 158, 11, 0.14);
+  --accent-border: rgba(251, 191, 36, 0.32);
+}
+
+/* Token Dash — Sky */
+:root[data-app="token-dash"] {
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-fg: #ffffff;
+  --accent-soft: #f0f9ff;
+  --accent-border: #bae6fd;
+}
+:root[data-app="token-dash"][data-theme="dark"],
+:root[data-app="token-dash"][data-theme="oled"] {
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-fg: #082f49;
+  --accent-soft: rgba(14, 165, 233, 0.14);
+  --accent-border: rgba(56, 189, 248, 0.32);
+}
+
+/* Trending Watch Web — Violet */
+:root[data-app="trending-watch"] {
+  --accent: #6d28d9;
+  --accent-hover: #5b21b6;
+  --accent-fg: #ffffff;
+  --accent-soft: #f5f3ff;
+  --accent-border: #ddd6fe;
+}
+:root[data-app="trending-watch"][data-theme="dark"],
+:root[data-app="trending-watch"][data-theme="oled"] {
+  --accent: #a78bfa;
+  --accent-hover: #c4b5fd;
+  --accent-fg: #2e1065;
+  --accent-soft: rgba(139, 92, 246, 0.15);
+  --accent-border: rgba(167, 139, 250, 0.34);
+}
+
+/* LLM Newsroom Monitor — Cobalt Blue */
+:root[data-app="llm-newsroom"] {
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-fg: #ffffff;
+  --accent-soft: #eff6ff;
+  --accent-border: #bfdbfe;
+}
+:root[data-app="llm-newsroom"][data-theme="dark"],
+:root[data-app="llm-newsroom"][data-theme="oled"] {
+  --accent: #60a5fa;
+  --accent-hover: #93c5fd;
+  --accent-fg: #172554;
+  --accent-soft: rgba(59, 130, 246, 0.15);
+  --accent-border: rgba(96, 165, 250, 0.34);
+}
+
+/* Chanpuru Dash — Rose */
+:root[data-app="chanpuru-dash"] {
+  --accent: #be123c;
+  --accent-hover: #9f1239;
+  --accent-fg: #ffffff;
+  --accent-soft: #fff1f2;
+  --accent-border: #fecdd3;
+}
+:root[data-app="chanpuru-dash"][data-theme="dark"],
+:root[data-app="chanpuru-dash"][data-theme="oled"] {
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-fg: #4c0519;
+  --accent-soft: rgba(244, 63, 94, 0.15);
+  --accent-border: rgba(251, 113, 133, 0.34);
+}
+
+/* Sanfit v2 (Family App) — Teal */
+:root[data-app="sanfit"] {
+  --accent: #0f766e;
+  --accent-hover: #115e59;
+  --accent-fg: #ffffff;
+  --accent-soft: #f0fdfa;
+  --accent-border: #99f6e4;
+}
+:root[data-app="sanfit"][data-theme="dark"],
+:root[data-app="sanfit"][data-theme="oled"] {
+  --accent: #2dd4bf;
+  --accent-hover: #5eead4;
+  --accent-fg: #042f2e;
+  --accent-soft: rgba(20, 184, 166, 0.14);
+  --accent-border: rgba(45, 212, 191, 0.32);
+}
+
+/* SmolImg.app (Tauri) — Cyan */
+:root[data-app="smol-app"] {
+  --accent: #0e7490;
+  --accent-hover: #155e75;
+  --accent-fg: #ffffff;
+  --accent-soft: #ecfeff;
+  --accent-border: #a5f3fc;
+}
+:root[data-app="smol-app"][data-theme="dark"],
+:root[data-app="smol-app"][data-theme="oled"] {
+  --accent: #22d3ee;
+  --accent-hover: #67e8f9;
+  --accent-fg: #083344;
+  --accent-soft: rgba(6, 182, 212, 0.14);
+  --accent-border: rgba(34, 211, 238, 0.32);
+}
+
+/* WaveTunes — Fuchsia */
+:root[data-app="wavetunes"] {
+  --accent: #a21caf;
+  --accent-hover: #86198f;
+  --accent-fg: #ffffff;
+  --accent-soft: #fdf4ff;
+  --accent-border: #f5d0fe;
+}
+:root[data-app="wavetunes"][data-theme="dark"],
+:root[data-app="wavetunes"][data-theme="oled"] {
+  --accent: #e879f9;
+  --accent-hover: #f0abfc;
+  --accent-fg: #4a044e;
+  --accent-soft: rgba(217, 70, 239, 0.15);
+  --accent-border: rgba(232, 121, 249, 0.34);
+}
+
+/* Auto-dark accent parity when [data-theme="auto"] or unset */
+@media (prefers-color-scheme: dark) {
+  :root[data-app="money-ledger"]:not([data-theme="light"]) {
+    --accent: #34d399; --accent-hover: #6ee7b7; --accent-fg: #052e16;
+    --accent-soft: rgba(16, 185, 129, 0.14); --accent-border: rgba(52, 211, 153, 0.32);
+  }
+  :root[data-app="job-tracker"]:not([data-theme="light"]) {
+    --accent: #818cf8; --accent-hover: #a5b4fc; --accent-fg: #1e1b4b;
+    --accent-soft: rgba(99, 102, 241, 0.15); --accent-border: rgba(129, 140, 248, 0.35);
+  }
+  :root[data-app="sanfit-loft"]:not([data-theme="light"]) {
+    --accent: #fbbf24; --accent-hover: #fcd34d; --accent-fg: #451a03;
+    --accent-soft: rgba(245, 158, 11, 0.14); --accent-border: rgba(251, 191, 36, 0.32);
+  }
+  :root[data-app="token-dash"]:not([data-theme="light"]) {
+    --accent: #38bdf8; --accent-hover: #7dd3fc; --accent-fg: #082f49;
+    --accent-soft: rgba(14, 165, 233, 0.14); --accent-border: rgba(56, 189, 248, 0.32);
+  }
+  :root[data-app="trending-watch"]:not([data-theme="light"]) {
+    --accent: #a78bfa; --accent-hover: #c4b5fd; --accent-fg: #2e1065;
+    --accent-soft: rgba(139, 92, 246, 0.15); --accent-border: rgba(167, 139, 250, 0.34);
+  }
+  :root[data-app="llm-newsroom"]:not([data-theme="light"]) {
+    --accent: #60a5fa; --accent-hover: #93c5fd; --accent-fg: #172554;
+    --accent-soft: rgba(59, 130, 246, 0.15); --accent-border: rgba(96, 165, 250, 0.34);
+  }
+  :root[data-app="chanpuru-dash"]:not([data-theme="light"]) {
+    --accent: #fb7185; --accent-hover: #fda4af; --accent-fg: #4c0519;
+    --accent-soft: rgba(244, 63, 94, 0.15); --accent-border: rgba(251, 113, 133, 0.34);
+  }
+  :root[data-app="sanfit"]:not([data-theme="light"]) {
+    --accent: #2dd4bf; --accent-hover: #5eead4; --accent-fg: #042f2e;
+    --accent-soft: rgba(20, 184, 166, 0.14); --accent-border: rgba(45, 212, 191, 0.32);
+  }
+  :root[data-app="smol-app"]:not([data-theme="light"]) {
+    --accent: #22d3ee; --accent-hover: #67e8f9; --accent-fg: #083344;
+    --accent-soft: rgba(6, 182, 212, 0.14); --accent-border: rgba(34, 211, 238, 0.32);
+  }
+  :root[data-app="wavetunes"]:not([data-theme="light"]) {
+    --accent: #e879f9; --accent-hover: #f0abfc; --accent-fg: #4a044e;
+    --accent-soft: rgba(217, 70, 239, 0.15); --accent-border: rgba(232, 121, 249, 0.34);
+  }
+}
+
+/* ==========================================================================
+   Impeccable-Safe Base Guards & Minimal Primitives
+   ========================================================================== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  overflow-x: clip; /* Impeccable ban: never overflow-x: hidden or 100vw */
+  background: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3 {
+  overflow-wrap: break-word;
+  min-width: 0;
+  line-height: var(--leading-tight);
+  font-weight: var(--weight-semibold);
+  color: var(--text-primary);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Tabular numbers for currency (S$), KPIs, dates, quotas */
+.tnum,
+td[data-num],
+th[data-num] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Impeccable-safe media grid: minmax(0, 1fr) prevents image track blowouts */
+.grid-media {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: var(--gap-grid);
+}
+
+/* Hairline surface card */
+.surface {
+  background: var(--bg-surface);
+  border: var(--border-w) solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--pad-card);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Compact status pill (use only for real live state, never decorative dots) */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  border: var(--border-w) solid var(--border-subtle);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.4;
+}
+.pill--ok   { color: var(--status-ok);   background: var(--status-ok-bg);   border-color: var(--status-ok-border); }
+.pill--warn { color: var(--status-warn); background: var(--status-warn-bg); border-color: var(--status-warn-border); }
+.pill--err  { color: var(--status-err);  background: var(--status-err-bg);  border-color: var(--status-err-border); }
+.pill--info { color: var(--status-info); background: var(--status-info-bg); border-color: var(--status-info-border); }
+
+/* Button primitive (named transitions only; 44px touch floor on coarse pointers) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-sm);
+  border: var(--border-w) solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              color var(--dur-fast) var(--ease-out);
+}
+.btn:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+.btn--primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+.btn--primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+@media (pointer: coarse) {
+  .btn,
+  button,
+  [role="tab"] {
+    min-height: var(--tap-min);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

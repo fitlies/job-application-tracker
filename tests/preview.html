@@ -1,11 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-app="job-tracker" data-theme="auto">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sanitized preview — Job tracker</title>
+  <script src="../site/theme-init.js"></script>
+  <script src="../site/theme-toggle.js"></script>
+  <link rel="stylesheet" href="../site/design-tokens.css">
   <link rel="stylesheet" href="../site/assets/styles.css">
-  <style>.preview-banner{margin:0;padding:7px 16px;background:#f7edcf;color:#6c4a08;text-align:center;font:12px "Avenir Next",sans-serif}</style>
+  <style>.preview-banner{margin:0;padding:7px 16px;background:var(--status-warn-bg);color:var(--status-warn);border-bottom:1px solid var(--status-warn-border);text-align:center;font:12px var(--font-sans)}</style>
 </head>
 <body>
   <p class="preview-banner">Sanitized UI preview · no live sheet data</p>

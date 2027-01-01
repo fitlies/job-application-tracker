@@ -45,7 +45,8 @@
         const parsed = new URL(url);
         return parsed.origin === location.origin && parsed.pathname.startsWith(sitePath);
       }));
-      check('no Google, OAuth or Sheets response is cached', cachedUrls.every(url => !/google|oauth|sheets|token/i.test(url)));
+      check('no Google, OAuth or Sheets response is cached', cachedUrls.every(url =>
+        !/google|oauth|sheets/i.test(url) && (!/token/i.test(url) || url.endsWith('/design-tokens.css'))));
 
       await fetch('/__TEST_OFFLINE__');
       const offlineFrame = document.createElement('iframe');

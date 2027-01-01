@@ -1,6 +1,26 @@
 import { followUpGroup, parseFollowUpDate, singaporeDateKey, snoozeDateKey, urgentFollowUpCount } from './dates.mjs';
-import { syncThemeToggleButtons, themeToggleMarkup } from './theme.mjs';
 import { applicationVerification, verificationLabel, verificationTime } from './verification.mjs';
+
+export function themeSelectMarkup(id = 'theme-select') {
+  return `<label class="theme-field"><span class="sr-only">Theme</span><select class="theme-select" id="${id}" data-theme-select aria-label="Theme">
+    <option value="auto">Auto</option>
+    <option value="light">Light</option>
+    <option value="dark">Dark</option>
+    <option value="oled">OLED</option>
+  </select></label>`;
+}
+
+export function bindThemeSelect(scope = document) {
+  const api = typeof window !== 'undefined' ? window.FitriTheme : null;
+  scope.querySelectorAll('[data-theme-select]').forEach(select => {
+    if (api) select.value = api.get();
+    if (select.dataset.themeBound) return;
+    select.dataset.themeBound = '1';
+    select.addEventListener('change', () => {
+      if (api) api.set(select.value);
+    });
+  });
+}
 
 const STATUS_ORDER = ['Applied', 'Shortlisted', 'Interview', 'Offer', 'Rejected', 'Withdrawn', 'Skipped', 'Accepted'];
 const money = new Intl.NumberFormat('en-SG', { style: 'currency', currency: 'SGD', maximumFractionDigits: 0 });
@@ -221,7 +241,7 @@ export function mountDashboard(root, data, options = {}) {
         </div>
         <div class="topbar-actions">
           <span class="connection-state"><span class="live-dot" aria-hidden="true"></span>Live Google Sheet</span>
-          ${themeToggleMarkup('dashboard-theme-toggle')}
+          ${themeSelectMarkup('dashboard-theme-toggle')}
           ${options.onEnableEdit && !options.canEdit ? '<button class="button button-quiet" type="button" data-enable-edit>Enable editing</button>' : ''}
           ${options.onRefresh ? '<button class="button button-quiet" type="button" data-refresh>Refresh</button>' : ''}
           ${options.onSignOut ? '<button class="button button-quiet" type="button" data-signout>Disconnect</button>' : ''}
@@ -229,11 +249,11 @@ export function mountDashboard(root, data, options = {}) {
       </header>
       <div class="workspace-heading">
         <div>
-          <p class="eyebrow">JOB SEARCH · SINGAPORE</p>
+          <p class="eyebrow">Job search in Singapore</p>
           <h1>Your application desk</h1>
           <p class="heading-note">Track follow-ups, open vacancies and find the right tailored CV.</p>
         </div>
-        <div class="updated-stamp"><span>Last refreshed</span><strong>${escapeHtml(updatedLabel)}</strong></div>
+        <div class="updated-stamp"><span>Last refreshed</span><strong class="tnum">${escapeHtml(updatedLabel)}</strong></div>
       </div>
       <nav class="view-nav" aria-label="Tracker views">
         <button type="button" data-nav="overview">Overview</button>
@@ -251,7 +271,7 @@ export function mountDashboard(root, data, options = {}) {
   const viewRoot = root.querySelector('#current-view');
   const dialog = root.querySelector('dialog');
   const dialogContent = root.querySelector('#dialog-content');
-  syncThemeToggleButtons(root.ownerDocument || document);
+  bindThemeSelect(root);
   const formRecords = new WeakMap();
   const inlineRecords = new WeakMap();
   const clock = options.now || (() => new Date());
@@ -361,7 +381,7 @@ export function mountDashboard(root, data, options = {}) {
   function scoutRow({ record, index }) {
     return `<tr data-row="${escapeHtml(record.company)}">
       <td class="role-cell"><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><span>${escapeHtml(record.company)}</span></td>
-      <td><div class="fit-score"><strong>${record.fitScore}</strong><span class="fit-track"><span style="width:${Math.max(0, Math.min(100, record.fitScore))}%"></span></span></div></td>
+      <td><div class="fit-score"><strong class="tnum">${record.fitScore}</strong><span class="fit-track"><span style="width:${Math.max(0, Math.min(100, record.fitScore))}%"></span></span></div></td>
       <td><span class="triage-label">${escapeHtml(record.triage)}</span></td>
       <td><span class="cell-primary">${escapeHtml(verificationLabel(record))}</span><span class="cell-secondary">Last verified: ${escapeHtml(verificationTime(record))}</span></td>
       <td>${escapeHtml(record.deadline || 'No deadline')}</td>
@@ -374,7 +394,7 @@ export function mountDashboard(root, data, options = {}) {
   function scoutCard({ record, index }) {
     const vacancyLink = safeLink(record.vacancy, 'Open vacancy', 'button button-primary');
     return `<article class="record-card" data-row="${escapeHtml(record.company)}">
-      <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div><span class="score-badge">${record.fitScore}<small>fit</small></span></div>
+      <div class="card-heading"><div><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button></div><span class="score-badge tnum">${record.fitScore}<small>fit</small></span></div>
       <div class="scout-card-meta"><span class="triage-label">${escapeHtml(record.triage)}</span><span>${escapeHtml(verificationLabel(record))}</span></div>
       <p class="source-line">Last verified: ${escapeHtml(verificationTime(record))}</p>
       <div class="card-facts"><div><span>Deadline</span><strong>${escapeHtml(record.deadline || 'No deadline')}</strong></div><div><span>Salary</span><strong>${escapeHtml(formatSalary(record.minSalary, record.maxSalary))}</strong></div></div>
@@ -404,29 +424,29 @@ export function mountDashboard(root, data, options = {}) {
     const notes = data.overview.map(row => row[4]).filter(value => value && value !== 'How to use').slice(0, 4);
     viewRoot.innerHTML = `
       <section class="stats-strip" aria-label="Pipeline summary">
-        <button type="button" class="stat-button" data-stat-view="applications"><span>Tracked roles</span><strong>${data.applications.length}</strong><small>Applications master</small></button>
-        <button type="button" class="stat-button" data-stat-view="applications" data-stat-status="Applied"><span>Applied</span><strong>${counts.Applied || 0}</strong><small>Submissions in motion</small></button>
-        <button type="button" class="stat-button" data-stat-view="applications" data-stat-status="Shortlisted"><span>Shortlisted</span><strong>${counts.Shortlisted || 0}</strong><small>Fit review or tailoring</small></button>
-        <button type="button" class="stat-button" data-stat-view="followups"><span>Follow-ups</span><strong data-followup-count>${urgentCount}</strong><small>Overdue or due today</small></button>
-        <button type="button" class="stat-button" data-stat-view="scout" data-stat-triage="Review vacancy"><span>Scout review</span><strong>${reviewCount}</strong><small>Saved openings to assess</small></button>
+        <button type="button" class="stat-button" data-stat-view="applications"><span>Tracked roles</span><strong class="tnum">${data.applications.length}</strong><small>Applications master</small></button>
+        <button type="button" class="stat-button" data-stat-view="applications" data-stat-status="Applied"><span>Applied</span><strong class="tnum">${counts.Applied || 0}</strong><small>Submissions in motion</small></button>
+        <button type="button" class="stat-button" data-stat-view="applications" data-stat-status="Shortlisted"><span>Shortlisted</span><strong class="tnum">${counts.Shortlisted || 0}</strong><small>Fit review or tailoring</small></button>
+        <button type="button" class="stat-button" data-stat-view="followups"><span>Follow-ups</span><strong class="tnum" data-followup-count>${urgentCount}</strong><small>Overdue or due today</small></button>
+        <button type="button" class="stat-button" data-stat-view="scout" data-stat-triage="Review vacancy"><span>Scout review</span><strong class="tnum">${reviewCount}</strong><small>Saved openings to assess</small></button>
       </section>
       <div class="overview-grid">
-        <section class="panel pipeline-panel"><div class="section-heading"><div><p class="eyebrow">PIPELINE</p><h2>Where each role stands</h2></div><button class="text-button" type="button" data-open-view="applications">View all</button></div>
-          <div class="pipeline-list">${STATUS_ORDER.map(status => `<div class="pipeline-row"><span>${status}</span><span class="pipeline-track"><span style="width:${(counts[status] || 0) / maxStatus * 100}%"></span></span><strong>${counts[status] || 0}</strong></div>`).join('')}</div>
+        <section class="panel pipeline-panel"><div class="section-heading"><div><p class="eyebrow">Pipeline</p><h2>Where each role stands</h2></div><button class="text-button" type="button" data-open-view="applications">View all</button></div>
+          <div class="pipeline-list">${STATUS_ORDER.map(status => `<div class="pipeline-row"><span>${status}</span><span class="pipeline-track"><span style="width:${(counts[status] || 0) / maxStatus * 100}%"></span></span><strong class="tnum">${counts[status] || 0}</strong></div>`).join('')}</div>
         </section>
-        <section class="panel"><div class="section-heading"><div><p class="eyebrow">NEXT UP</p><h2>Follow-ups scheduled</h2></div><button class="text-button" type="button" data-open-view="followups">View all</button></div>
-          <div class="action-list">${followUps.length ? followUps.map(({ record, index }) => `<button type="button" class="action-item" data-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="action-date">${dueDate(record.followUpDue)}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)} · ${escapeHtml(record.nextAction || 'Review')}</small></span><span aria-hidden="true">→</span></button>`).join('') : '<p class="quiet-empty">No follow-up dates recorded.</p>'}</div>
+        <section class="panel"><div class="section-heading"><div><p class="eyebrow">Next up</p><h2>Follow-ups scheduled</h2></div><button class="text-button" type="button" data-open-view="followups">View all</button></div>
+          <div class="action-list">${followUps.length ? followUps.map(({ record, index }) => `<button type="button" class="action-item" data-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="action-date tnum">${dueDate(record.followUpDue)}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)} · ${escapeHtml(record.nextAction || 'Review')}</small></span><span aria-hidden="true">→</span></button>`).join('') : '<p class="quiet-empty">No follow-up dates recorded.</p>'}</div>
         </section>
       </div>
-      <section class="panel scout-queue"><div class="section-heading"><div><p class="eyebrow">SCOUT QUEUE</p><h2>Highest-fit openings to review</h2></div><button class="text-button" type="button" data-open-view="scout">Open Scout feed</button></div>
-        <div class="queue-list">${scoutQueue.length ? scoutQueue.map(({ record, index }) => `<button type="button" class="queue-item" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="queue-score">${record.fitScore}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)}</small></span><span class="queue-source">${escapeHtml(record.source)}</span><span class="triage-label">${escapeHtml(record.triage)}</span></button>`).join('') : '<p class="quiet-empty">No openings currently need review.</p>'}</div>
+      <section class="panel scout-queue"><div class="section-heading"><div><p class="eyebrow">Scout queue</p><h2>Highest-fit openings to review</h2></div><button class="text-button" type="button" data-open-view="scout">Open Scout feed</button></div>
+        <div class="queue-list">${scoutQueue.length ? scoutQueue.map(({ record, index }) => `<button type="button" class="queue-item" data-scout-detail="${escapeHtml(record.company)}" data-index="${index}"><span class="queue-score tnum">${record.fitScore}</span><span><strong>${escapeHtml(record.role)}</strong><small>${escapeHtml(record.company)}</small></span><span class="queue-source">${escapeHtml(record.source)}</span><span class="triage-label">${escapeHtml(record.triage)}</span></button>`).join('') : '<p class="quiet-empty">No openings currently need review.</p>'}</div>
       </section>
       ${notes.length ? `<details class="sheet-notes"><summary>Notes from the Overview sheet</summary><ul>${notes.map(note => `<li>${escapeHtml(note)}</li>`).join('')}</ul></details>` : ''}`;
   }
 
   function renderApplications() {
     viewRoot.innerHTML = `
-      <section class="view-heading"><div><p class="eyebrow">APPLICATIONS MASTER</p><h2>Roles you’re tracking</h2></div><p id="application-count" class="result-count"></p></section>
+      <section class="view-heading"><div><p class="eyebrow">Applications master</p><h2>Roles you’re tracking</h2></div><p id="application-count" class="result-count tnum"></p></section>
       <div class="filter-bar">
         <label class="search-field"><span class="sr-only">Search applications</span><input name="application-search" type="search" autocomplete="off" placeholder="Search company, role, action…" value="${escapeHtml(state.applicationSearch)}" data-search></label>
         <label><span>Status</span><select name="status" data-status-filter>${optionTags(uniqueValues(data.applications, 'status'), state.applicationStatus, 'All statuses')}</select></label>
@@ -439,7 +459,7 @@ export function mountDashboard(root, data, options = {}) {
 
   function renderScout() {
     viewRoot.innerHTML = `
-      <section class="view-heading"><div><p class="eyebrow">SAVED OPENINGS</p><h2>Scout feed</h2><p class="view-description">Source inventory, sorted by fit. Review the vacancy before treating it as a new lead.</p></div><p id="scout-count" class="result-count"></p></section>
+      <section class="view-heading"><div><p class="eyebrow">Saved openings</p><h2>Scout feed</h2><p class="view-description">Source inventory, sorted by fit. Review the vacancy before treating it as a new lead.</p></div><p id="scout-count" class="result-count tnum"></p></section>
       <div class="filter-bar filter-bar-wide">
         <label class="search-field"><span class="sr-only">Search Scout feed</span><input name="scout-search" type="search" autocomplete="off" placeholder="Search company, role, source…" value="${escapeHtml(state.scoutSearch)}" data-search></label>
         <label><span>Triage</span><select name="triage" data-triage-filter>${optionTags(uniqueValues(data.scout, 'triage'), state.scoutTriage, 'All triage states')}</select></label>
@@ -458,14 +478,14 @@ export function mountDashboard(root, data, options = {}) {
       ['upcoming', 'Upcoming'], ['none', 'No date']
     ];
     viewRoot.innerHTML = `
-      <section class="view-heading followup-heading"><div><p class="eyebrow">FOLLOW-UP RADAR</p><h2>What needs your attention</h2><p class="view-description">Singapore time · ${escapeHtml(readableDateKey(todayKey()))}. Done clears the follow-up date; Snooze moves it forward one week. Every write is read back.</p></div><p class="result-count">${urgentFollowUpCount(data.applications, todayKey())} overdue or due today</p></section>
+      <section class="view-heading followup-heading"><div><p class="eyebrow">Follow-up radar</p><h2>What needs your attention</h2><p class="view-description">Singapore time · ${escapeHtml(readableDateKey(todayKey()))}. Done clears the follow-up date; Snooze moves it forward one week. Every write is read back.</p></div><p class="result-count tnum">${urgentFollowUpCount(data.applications, todayKey())} overdue or due today</p></section>
       ${options.canEdit ? '' : '<p class="radar-note">Read-only view. Open Details to choose a date after enabling editing.</p>'}
       <div class="followup-groups">${groups.map(([group, label]) => {
         const groupItems = items.filter(item => item.group === group);
         if (!groupItems.length) return '';
-        return `<section class="panel followup-group" data-followup-group="${group}"><div class="section-heading"><h2>${label}</h2><span class="result-count">${groupItems.length}</span></div><div class="followup-list">${groupItems.map((item, itemIndex) => {
+        return `<section class="panel followup-group" data-followup-group="${group}"><div class="section-heading"><h2>${label}</h2><span class="result-count tnum">${groupItems.length}</span></div><div class="followup-list">${groupItems.map((item, itemIndex) => {
           const { record, index, key, fitScore } = item;
-          return `<article class="followup-item"><div class="followup-role"><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><div class="followup-meta">${statusPill(record.status)}<span>${escapeHtml(record.nextAction || 'Review')}</span>${fitScore ? `<span>${fitScore} fit</span>` : ''}</div></div><div class="followup-schedule"><span>${group === 'none' ? 'Follow-up' : label}</span><strong>${escapeHtml(record.followUpDue || 'Not scheduled')}</strong></div><div class="followup-actions">${options.canEdit && key ? `<button class="button button-quiet" type="button" data-followup-action="done" data-company="${escapeHtml(record.company)}" data-item="${itemIndex}">Mark done</button><button class="button button-quiet" type="button" data-followup-action="snooze" data-company="${escapeHtml(record.company)}" data-item="${itemIndex}">Snooze 1 week</button>` : ''}<button class="button button-secondary" type="button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${key ? 'Details' : 'Set date / details'}</button></div></article>`;
+          return `<article class="followup-item"><div class="followup-role"><p class="company-name">${escapeHtml(record.company)}</p><button type="button" class="role-button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${escapeHtml(record.role)}</button><div class="followup-meta">${statusPill(record.status)}<span>${escapeHtml(record.nextAction || 'Review')}</span>${fitScore ? `<span>${fitScore} fit</span>` : ''}</div></div><div class="followup-schedule"><span>${group === 'none' ? 'Follow-up' : label}</span><strong class="tnum">${escapeHtml(record.followUpDue || 'Not scheduled')}</strong></div><div class="followup-actions">${options.canEdit && key ? `<button class="button button-quiet" type="button" data-followup-action="done" data-company="${escapeHtml(record.company)}" data-item="${itemIndex}">Mark done</button><button class="button button-quiet" type="button" data-followup-action="snooze" data-company="${escapeHtml(record.company)}" data-item="${itemIndex}">Snooze 1 week</button>` : ''}<button class="button button-secondary" type="button" data-detail="${escapeHtml(record.company)}" data-index="${index}">${key ? 'Details' : 'Set date / details'}</button></div></article>`;
         }).join('')}</div></section>`;
       }).join('') || '<p class="quiet-empty">No tracked applications yet.</p>'}</div>`;
     viewRoot.querySelectorAll('[data-followup-action]').forEach(button => {
@@ -514,7 +534,7 @@ export function mountDashboard(root, data, options = {}) {
     const record = data.scout[index];
     if (!record) return;
     dialogContent.innerHTML = `<div class="dialog-heading"><div><p class="eyebrow">${escapeHtml(record.company)}</p><h2 id="dialog-title">${escapeHtml(record.role)}</h2></div><button class="dialog-close" type="button" data-close-dialog aria-label="Close details">×</button></div>
-      <div class="dialog-status"><span class="score-badge">${record.fitScore}<small>fit</small></span><span class="triage-label">${escapeHtml(record.triage)}</span></div>
+      <div class="dialog-status"><span class="score-badge tnum">${record.fitScore}<small>fit</small></span><span class="triage-label">${escapeHtml(record.triage)}</span></div>
       <div class="dialog-actions">${record.vacancy ? safeLink(record.vacancy, 'Open vacancy', 'button button-primary') : ''}</div>
       ${detailRows([
         ['Master status', record.masterStatus || 'Not tracked'], ['Scout decision', record.scoutDecision || '—'],

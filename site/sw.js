@@ -1,10 +1,12 @@
-const CACHE_NAME = 'job-tracker-shell-v3';
+const CACHE_NAME = 'job-tracker-shell-v4';
 const SHELL_STYLESHEET = './assets/styles.css';
 const SHELL_FILES = [
   './index.html',
   './manifest.webmanifest',
   './config.js',
+  './design-tokens.css',
   './theme-init.js',
+  './theme-toggle.js',
   './assets/styles.css',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
@@ -15,7 +17,6 @@ const SHELL_FILES = [
   './src/auth.mjs',
   './src/data.mjs',
   './src/dates.mjs',
-  './src/theme.mjs',
   './src/ui.mjs',
   './src/verification.mjs'
 ];

@@ -1,3 +1,20 @@
+/* ==========================================================================
+   Fitri Core Theme Toggle (auto | light | dark | oled)
+   Canonical source: ~/Documents/claude-home/core/theme-toggle.js
+   Storage key: localStorage["ui.theme"] (never touches other app state)
+   Usage:
+     1) Load in <head> (no defer) to avoid light/dark flash:
+        <script src="./theme-toggle.js"></script>
+     2) Add any button or select in your header:
+        <button type="button" class="btn" data-theme-toggle></button>
+        <!-- or -->
+        <select data-theme-select aria-label="Theme">
+          <option value="auto">Auto</option>
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+          <option value="oled">OLED</option>
+        </select>
+   ========================================================================== */
 (() => {
   const KEY = 'ui.theme';
   const MODES = ['auto', 'light', 'dark', 'oled'];
@@ -53,6 +70,8 @@
       el.addEventListener('change', (e) => apply(e.target.value));
     });
   };
+
+  // Apply immediately in <head> before first paint to prevent theme flash
   apply(read(), false);
 
   if (document.readyState === 'loading') {

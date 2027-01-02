@@ -33,7 +33,6 @@ jobs:
           node --check site/src/pwa.mjs
           node --check site/src/actions.mjs
           node --check site/src/dates.mjs
-          node --check site/src/theme.mjs
           node --check site/theme-init.js
           node --check site/sw.js
       - name: Run unit tests
